@@ -15,7 +15,8 @@ import (
 )
 
 // fakeAthena answers in AWS JSON 1.1. Each GetQueryExecution advances the
-// query one state, ending in final. hang keeps it RUNNING.
+// query one state, ending in final. hang keeps it RUNNING. Every reply but
+// StopQueryExecution's carries a request ID.
 type fakeAthena struct {
 	mu      sync.Mutex
 	final   string
@@ -32,8 +33,12 @@ func (f *fakeAthena) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var in map[string]any
 	_ = json.Unmarshal(body, &in)
 	w.Header().Set("Content-Type", "application/x-amz-json-1.1")
+	target := strings.TrimPrefix(r.Header.Get("X-Amz-Target"), "AmazonAthena.")
+	if target != "StopQueryExecution" {
+		w.Header().Set("X-Amzn-Requestid", "req-"+target)
+	}
 	var reply any
-	switch strings.TrimPrefix(r.Header.Get("X-Amz-Target"), "AmazonAthena.") {
+	switch target {
 	case "StartQueryExecution":
 		if f.badSQL {
 			w.WriteHeader(http.StatusBadRequest)
@@ -86,20 +91,34 @@ func TestAthenaRequestResponse(t *testing.T) {
 	f := &fakeAthena{final: "SUCCEEDED"}
 	s := athenaService(t, f)
 	ex := runMachine(t, s, "athena-start", athenaMachine("arn:aws:states:::athena:startQueryExecution", athenaQuery, ""), "run", `{}`)
-	if ex.Status != store.ExecSucceeded || ex.Output != `{"QueryExecutionId":"q-1"}` || f.reads != 0 {
+	if ex.Status != store.ExecSucceeded || f.reads != 0 {
 		t.Fatalf("%s %s %s %s", ex.Status, ex.Error, ex.Cause, ex.Output)
+	}
+	var started struct {
+		QueryExecutionId string
+		SdkHttpMetadata  struct {
+			AllHttpHeaders map[string][]string
+			HttpHeaders    map[string]string
+			HttpStatusCode int
+		}
+		SdkResponseMetadata map[string]string
+	}
+	if err := json.Unmarshal([]byte(ex.Output), &started); err != nil || started.QueryExecutionId != "q-1" ||
+		started.SdkHttpMetadata.HttpStatusCode != 200 || started.SdkHttpMetadata.HttpHeaders["Content-Type"] != "application/x-amz-json-1.1" ||
+		len(started.SdkHttpMetadata.AllHttpHeaders["Content-Type"]) != 1 || started.SdkResponseMetadata["RequestId"] != "req-StartQueryExecution" {
+		t.Fatalf("output %s", ex.Output)
 	}
 	ex = runMachine(t, s, "athena-results", athenaMachine("arn:aws:states:::athena:getQueryResults", `{"QueryExecutionId":"q-1"}`, ""), "run", `{}`)
 	if ex.Status != store.ExecSucceeded || !strings.Contains(ex.Output, `"VarCharValue":"1"`) {
 		t.Fatalf("%s %s %s", ex.Status, ex.Error, ex.Output)
 	}
 	ex = runMachine(t, s, "athena-stop", athenaMachine("arn:aws:states:::athena:stopQueryExecution", `{"QueryExecutionId":"q-1"}`, ""), "run", `{}`)
-	if ex.Status != store.ExecSucceeded || len(f.stopped) != 1 {
-		t.Fatalf("%s %s %v", ex.Status, ex.Error, f.stopped)
+	if ex.Status != store.ExecSucceeded || len(f.stopped) != 1 || !strings.Contains(ex.Output, `"SdkResponseMetadata":{}`) || !strings.HasPrefix(ex.Output, `{"SdkHttpMetadata":`) {
+		t.Fatalf("%s %s %v %s", ex.Status, ex.Error, f.stopped, ex.Output)
 	}
 	f.badSQL = true
 	ex = runMachine(t, s, "athena-bad", athenaMachine("arn:aws:states:::athena:startQueryExecution", athenaQuery, ""), "run", `{}`)
-	if ex.Status != store.ExecFailed || ex.Error != "Athena.InvalidRequestException" || !strings.HasPrefix(ex.Cause, "line 1:1: mismatched input (Service: Athena, Status Code: 400") {
+	if ex.Status != store.ExecFailed || ex.Error != "Athena.InvalidRequestException" || ex.Cause != "line 1:1: mismatched input (Service: AmazonAthena; Status Code: 400; Error Code: InvalidRequestException; Request ID: req-StartQueryExecution; Proxy: null)" {
 		t.Fatalf("%s %s %s", ex.Status, ex.Error, ex.Cause)
 	}
 }
@@ -112,10 +131,13 @@ func TestAthenaSync(t *testing.T) {
 		t.Fatalf("%s %s %s %d", ex.Status, ex.Error, ex.Cause, f.reads)
 	}
 	assertTypes(t, ex, "ExecutionStarted", "TaskStateEntered", "TaskScheduled", "TaskStarted", "TaskSubmitted", "TaskSucceeded", "TaskStateExited", "ExecutionSucceeded")
-	if !strings.Contains(ex.Output, `"State":"SUCCEEDED"`) || !strings.HasPrefix(ex.Output, `{"QueryExecution":`) {
+	// The result is GetQueryExecution's reply, with no SDK metadata.
+	if !strings.Contains(ex.Output, `"State":"SUCCEEDED"`) || !strings.HasPrefix(ex.Output, `{"QueryExecution":`) || strings.Contains(ex.Output, "SdkHttpMetadata") {
 		t.Fatalf("output %s", ex.Output)
 	}
-	if submitted := findEventMust(t, ex, "TaskSubmitted"); submitted.Output != `{"QueryExecutionId":"q-1"}` {
+	// TaskSubmitted is StartQueryExecution's result, with it.
+	if submitted := findEventMust(t, ex, "TaskSubmitted"); !strings.HasPrefix(submitted.Output, `{"QueryExecutionId":"q-1","SdkHttpMetadata":{`) ||
+		!strings.HasSuffix(submitted.Output, `"SdkResponseMetadata":{"RequestId":"req-StartQueryExecution"}}`) {
 		t.Fatalf("submitted %s", submitted.Output)
 	}
 
@@ -129,7 +151,8 @@ func TestAthenaSync(t *testing.T) {
 
 	f.badSQL = true
 	ex = runMachine(t, s, "athena-sync-bad", athenaMachine("arn:aws:states:::athena:startQueryExecution.sync", athenaQuery, ""), "run", `{}`)
-	if ex.Status != store.ExecFailed || ex.Error != "Athena.InvalidRequestException" || countEvents(ex, "TaskSubmitFailed") != 1 {
+	if ex.Status != store.ExecFailed || ex.Error != "Athena.InvalidRequestException" || countEvents(ex, "TaskSubmitFailed") != 1 ||
+		!strings.HasSuffix(ex.Cause, "(Service: AmazonAthena; Status Code: 400; Error Code: InvalidRequestException; Request ID: req-StartQueryExecution; Proxy: null)") {
 		t.Fatalf("%s %s %v", ex.Status, ex.Error, typesOf(ex))
 	}
 }

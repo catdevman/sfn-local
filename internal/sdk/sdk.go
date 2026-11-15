@@ -51,6 +51,14 @@ type Config struct {
 type ServiceError struct {
 	Name  string
 	Cause string
+	// detail holds the parts of an API error, for causes in another shape.
+	detail *errorDetail
+}
+
+// errorDetail is what the service said about a failed call.
+type errorDetail struct {
+	message, code, requestID string
+	status                   int
 }
 
 func (e *ServiceError) Error() string { return e.Name + ": " + e.Cause }
@@ -233,6 +241,7 @@ func (c *Caller) awsConfig() aws.Config {
 		Region:      c.cfg.Region,
 		Credentials: aws.AnonymousCredentials{},
 		Retryer:     func() aws.Retryer { return aws.NopRetryer{} },
+		APIOptions:  []func(*middleware.Stack) error{recordReply},
 	}
 	if cfg.Region == "" {
 		cfg.Region = "us-east-1"
@@ -287,12 +296,15 @@ func mapError(prefix, fallback string, err error) error {
 	if msg == "" {
 		msg = "Service returned error code " + code
 	}
+	parts := &errorDetail{message: msg, code: code}
 	detail := "Service: " + prefix
 	var respErr *awshttp.ResponseError
 	if errors.As(err, &respErr) {
-		detail += fmt.Sprintf(", Status Code: %d", respErr.HTTPStatusCode())
-		if id := respErr.ServiceRequestID(); id != "" {
-			detail += ", Request ID: " + id
+		parts.status = respErr.HTTPStatusCode()
+		parts.requestID = respErr.ServiceRequestID()
+		detail += fmt.Sprintf(", Status Code: %d", parts.status)
+		if parts.requestID != "" {
+			detail += ", Request ID: " + parts.requestID
 		}
 	}
 	var host interface{ ServiceHostID() string }
@@ -300,7 +312,7 @@ func mapError(prefix, fallback string, err error) error {
 		detail += ", Extended Request ID: " + host.ServiceHostID()
 	}
 	// SDK retries are off, so every call is one attempt.
-	return &ServiceError{Name: name, Cause: msg + " (" + detail + ") (SDK Attempt Count: 1)"}
+	return &ServiceError{Name: name, Cause: msg + " (" + detail + ") (SDK Attempt Count: 1)", detail: parts}
 }
 
 // disableHostPrefix marks each call so the SDK keeps the endpoint's host. The

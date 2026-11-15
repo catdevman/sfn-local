@@ -17,6 +17,13 @@ type integration struct {
 	// asText rewrites members that may be any JSON value into JSON text,
 	// such as an SQS MessageBody given as an object.
 	asText func(params map[string]any) error
+	// javaV1, when set, is the service name in an AWS SDK for Java v1 error
+	// cause, such as AmazonAthena. See javaV1Error.
+	javaV1 string
+	// metadata adds SdkHttpMetadata and SdkResponseMetadata to the
+	// integration's own result. Other actions of its service, such as a
+	// .sync poll, return the plain reply.
+	metadata bool
 }
 
 var integrations = map[string]integration{
@@ -28,10 +35,10 @@ var integrations = map[string]integration{
 	"arn:aws:states:::sns:publish":                {id: "sns", action: "publish", prefix: "SNS", asText: memberText("Message")},
 	"arn:aws:states:::events:putEvents":           {id: "eventbridge", action: "putEvents", prefix: "EventBridge", asText: entriesDetail},
 	"arn:aws:states:::ecs:runTask":                {id: "ecs", action: "runTask", prefix: "ECS", fallback: "ECS.AmazonECSException"},
-	"arn:aws:states:::athena:startQueryExecution": {id: "athena", action: "startQueryExecution", prefix: "Athena", fallback: "Athena.AmazonAthenaException"},
-	"arn:aws:states:::athena:stopQueryExecution":  {id: "athena", action: "stopQueryExecution", prefix: "Athena", fallback: "Athena.AmazonAthenaException"},
-	"arn:aws:states:::athena:getQueryExecution":   {id: "athena", action: "getQueryExecution", prefix: "Athena", fallback: "Athena.AmazonAthenaException"},
-	"arn:aws:states:::athena:getQueryResults":     {id: "athena", action: "getQueryResults", prefix: "Athena", fallback: "Athena.AmazonAthenaException"},
+	"arn:aws:states:::athena:startQueryExecution": {id: "athena", action: "startQueryExecution", prefix: "Athena", fallback: "Athena.AmazonAthenaException", javaV1: "AmazonAthena", metadata: true},
+	"arn:aws:states:::athena:stopQueryExecution":  {id: "athena", action: "stopQueryExecution", prefix: "Athena", fallback: "Athena.AmazonAthenaException", javaV1: "AmazonAthena", metadata: true},
+	"arn:aws:states:::athena:getQueryExecution":   {id: "athena", action: "getQueryExecution", prefix: "Athena", fallback: "Athena.AmazonAthenaException", javaV1: "AmazonAthena", metadata: true},
+	"arn:aws:states:::athena:getQueryResults":     {id: "athena", action: "getQueryResults", prefix: "Athena", fallback: "Athena.AmazonAthenaException", javaV1: "AmazonAthena", metadata: true},
 }
 
 // IsIntegration reports whether resource is an optimized integration this
@@ -78,7 +85,18 @@ func (c *Caller) CallIntegration(ctx context.Context, resource string, params []
 		}
 		params = text
 	}
-	return c.call(ctx, in.id, in.action, in.prefix, IntegrationFallback(resource), params)
+	var reply *httpReply
+	if in.metadata {
+		ctx, reply = withReply(ctx)
+	}
+	out, err := c.call(ctx, in.id, in.action, in.prefix, IntegrationFallback(resource), params)
+	if err != nil {
+		return "", in.errorShape(err)
+	}
+	if in.metadata {
+		return withSdkMetadata(out, reply)
+	}
+	return out, nil
 }
 
 // CallIntegrationAction runs another action of an integration's service and
@@ -89,7 +107,19 @@ func (c *Caller) CallIntegrationAction(ctx context.Context, resource, action str
 	if !ok {
 		return "", fmt.Errorf("unsupported resource: %s", resource)
 	}
-	return c.call(ctx, in.id, action, in.prefix, IntegrationFallback(resource), params)
+	out, err := c.call(ctx, in.id, action, in.prefix, IntegrationFallback(resource), params)
+	if err != nil {
+		return "", in.errorShape(err)
+	}
+	return out, nil
+}
+
+// errorShape writes a service error's cause as the integration reports it.
+func (in integration) errorShape(err error) error {
+	if in.javaV1 != "" {
+		return javaV1Error(in.javaV1, err)
+	}
+	return err
 }
 
 // IntegrationFallback names a failure the service did not classify, such as

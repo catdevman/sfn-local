@@ -154,6 +154,22 @@ func TestAWSEmulator(t *testing.T) {
 		if countEvents(ex, "TaskSubmitted") != 1 {
 			t.Fatalf("%v", typesOf(ex))
 		}
+		// The emulator's own Step Functions writes StartQueryExecution's
+		// result with SDK metadata, and no request ID because its Athena
+		// sends none.
+		if submitted := findEventMust(t, ex, "TaskSubmitted").Output; !strings.Contains(submitted, `"SdkHttpMetadata":{"AllHttpHeaders":{`) ||
+			!strings.Contains(submitted, `"HttpStatusCode":200`) || !strings.HasSuffix(submitted, `"SdkResponseMetadata":{}}`) {
+			t.Fatalf("submitted %s", submitted)
+		}
+
+		// A request Athena refuses fails with the cause the emulator's
+		// Step Functions reports for it.
+		ex = runSlow(t, s, "emu-athena-workgroup", `{"StartAt":"Q","States":{"Q":{"Type":"Task","Resource":"arn:aws:states:::athena:startQueryExecution",`+
+			`"Parameters":{"QueryString":"SELECT 1","WorkGroup":"sfn-local-missing"},"End":true}}}`)
+		if ex.Error != "Athena.InvalidRequestException" ||
+			ex.Cause != "WorkGroup is not found. (Service: AmazonAthena; Status Code: 400; Error Code: InvalidRequestException; Proxy: null)" {
+			t.Fatalf("%s %s %s", ex.Status, ex.Error, ex.Cause)
+		}
 
 		bad := `{"StartAt":"Query","States":{"Query":{"Type":"Task","Resource":"arn:aws:states:::athena:startQueryExecution.sync",` +
 			`"Parameters":{"QueryString":"SELECT * FROM sfn_local_missing_table","WorkGroup":"primary","ResultConfiguration":{"OutputLocation":"s3://sfn-local-athena/out/"}},"End":true}}}`
