@@ -49,8 +49,9 @@ func TestAWSEmulator(t *testing.T) {
 	newEmulatorService := func() *Service {
 		s := newService()
 		s.Runner.SDK = sdk.New(sdk.Config{
-			Region:            "us-east-1",
-			Endpoints:         map[string]string{"athena": endpoint, "ecs": endpoint, "sfn": endpoint},
+			Region: "us-east-1",
+			Endpoints: map[string]string{"athena": endpoint, "ecs": endpoint, "sfn": endpoint,
+				"dynamodb": endpoint, "sqs": endpoint, "sns": endpoint, "eventbridge": endpoint},
 			Credentials:       out.Credentials,
 			HTTPClient:        out.HTTPClient,
 			DisableHostPrefix: out.DisableHostPrefix,
@@ -181,6 +182,10 @@ func TestAWSEmulator(t *testing.T) {
 		if ex.Error != "States.TaskFailed" || !strings.Contains(ex.Cause, `"State":"FAILED"`) || countEvents(ex, "TaskSubmitted") != 1 {
 			t.Fatalf("%s %.400s %v", ex.Error, ex.Cause, typesOf(ex))
 		}
+	})
+
+	t.Run("OptimizedIntegrationsMatchEmulatorStepFunctions", func(t *testing.T) {
+		compareWithEmulatorSFN(t, newEmulatorService(), awsCfg)
 	})
 
 	t.Run("SDKStartSyncExecutionKeepsHost", func(t *testing.T) {
