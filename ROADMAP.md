@@ -270,7 +270,8 @@ The endpoint flag gates each integration. An empty endpoint is an unsupported re
 - [x] ECS `runTask`, `.sync`, and `.waitForTaskToken` through an `aws-sdk:ecs` client. `.sync` polls `DescribeTasks` until the task stops, fails on a non-zero exit, and stops the task on abort. `Failures` is `AmazonECS.Unknown` outside request-response.
 - [x] API Gateway `invoke` and `.waitForTaskToken` against `API_GATEWAY_ENDPOINT`, with AWS's result shape, `ApiGateway.<status>` errors, and forbidden headers.
 - [x] Athena `startQueryExecution`, `stopQueryExecution`, `getQueryExecution`, and `getQueryResults`, and `startQueryExecution.sync`, which polls `GetQueryExecution` and stops the query on abort.
-- [x] Athena results carry `SdkHttpMetadata` and `SdkResponseMetadata`, and Athena errors use the AWS SDK for Java v1 cause, as the AWS Emulator's own Step Functions answers.
+- [x] Every optimized integration's result carries `SdkHttpMetadata` and `SdkResponseMetadata`, and its errors use the AWS SDK for Java v1 cause, as the AWS Emulator's own Step Functions answers. `TestAWSEmulator` compares the two for DynamoDB, SQS, SNS, EventBridge, and Athena.
+- [x] Error names come from the modeled error, so SQS's `AWS.SimpleQueueService.NonExistentQueue` is `QueueDoesNotExistException`.
 
 These stay deferred for the life of this plan.
 
@@ -292,7 +293,7 @@ These stay deferred for the life of this plan.
 - [x] Record against AWS, then fix or document each difference. Every recorded scenario matches.
 - [x] Parallel, inline Map, Retry and Catch, redrive inside Parallel and Map, `StopExecution`, versions and aliases, pending and `JSONL` exports, a stopped Map Run, and a real Lambda invoke, recorded and matched.
 - [x] Runtime error causes for JSONPath and JSONata, with `EvaluationFailed`; task tokens, activities, and `StartSyncExecution`; a concurrent inline Map; and a redrive of a Pass, Choice, and Wait, recorded and matched.
-- [ ] Record ECS `.sync`, Athena, and API Gateway against AWS: each `.sync` result and failure cause, the `ResponseBody` rule, and Athena's SDK metadata and error cause, which so far match only the AWS Emulator's Step Functions.
+- [ ] Record ECS `.sync`, Athena, and API Gateway against AWS: each `.sync` result and failure cause, the `ResponseBody` rule, and the SDK metadata and Java v1 error cause on every optimized integration, which so far match only the AWS Emulator's Step Functions.
 
 ## Phase D — Distributed Map
 
