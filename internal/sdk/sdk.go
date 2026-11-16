@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"reflect"
 	"sort"
 	"strings"
 	"sync"
@@ -286,10 +287,17 @@ func mapError(prefix, fallback string, err error) error {
 		return err
 	}
 	code := errorCode(apiErr.ErrorCode())
-	name := prefix + "." + code
+	// The name comes from the modeled error, which can differ from the code
+	// on the wire: SQS sends AWS.SimpleQueueService.NonExistentQueue for
+	// QueueDoesNotExist.
+	shape := modeledName(apiErr)
+	if shape == "" {
+		shape = code
+	}
+	name := prefix + "." + shape
 	if code == "" || code == "UnknownError" {
 		name = fallback
-	} else if !strings.HasSuffix(code, "Exception") {
+	} else if !strings.HasSuffix(shape, "Exception") {
 		name += "Exception"
 	}
 	msg := apiErr.ErrorMessage()
@@ -313,6 +321,20 @@ func mapError(prefix, fallback string, err error) error {
 	}
 	// SDK retries are off, so every call is one attempt.
 	return &ServiceError{Name: name, Cause: msg + " (" + detail + ") (SDK Attempt Count: 1)", detail: parts}
+}
+
+// modeledName is the type name of an error the service model declares, such
+// as QueueDoesNotExist for *sqs/types.QueueDoesNotExist, or "" for an error
+// the client did not recognize.
+func modeledName(err smithy.APIError) string {
+	t := reflect.TypeOf(err)
+	if t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if !strings.HasPrefix(t.PkgPath(), "github.com/aws/aws-sdk-go-v2/service/") || !strings.HasSuffix(t.PkgPath(), "/types") {
+		return ""
+	}
+	return t.Name()
 }
 
 // disableHostPrefix marks each call so the SDK keeps the endpoint's host. The

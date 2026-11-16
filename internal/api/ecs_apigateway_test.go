@@ -125,7 +125,7 @@ func TestECSRunTask(t *testing.T) {
 
 	f.failures, f.runErr = false, true
 	ex = runMachine(t, s, "ecs-rr-error", ecsMachine("arn:aws:states:::ecs:runTask", ""), "run", `{}`)
-	if ex.Status != store.ExecFailed || ex.Error != "ECS.ClusterNotFoundException" || !strings.HasPrefix(ex.Cause, "Cluster not found. (Service: ECS, Status Code: 400") {
+	if ex.Status != store.ExecFailed || ex.Error != "ECS.ClusterNotFoundException" || ex.Cause != "Cluster not found. (Service: AmazonECS; Status Code: 400; Error Code: ClusterNotFoundException; Proxy: null)" {
 		t.Fatalf("%s %s %s", ex.Status, ex.Error, ex.Cause)
 	}
 }

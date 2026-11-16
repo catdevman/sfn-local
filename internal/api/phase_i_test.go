@@ -143,7 +143,18 @@ func TestPhaseIQueryIntegrations(t *testing.T) {
 	if sx.Status != store.ExecSucceeded {
 		t.Fatalf("sqs %s %s", sx.Error, sx.Cause)
 	}
-	jsonEqual(t, sx.Output, `{"MD5OfMessageBody":"e7203d3d5a2f2356e399e2fde28cb2e8","MessageId":"m1"}`)
+	jsonEqual(t, withoutSdkMetadata(t, sx.Output), `{"MD5OfMessageBody":"e7203d3d5a2f2356e399e2fde28cb2e8","MessageId":"m1"}`)
+	var meta struct {
+		SdkHttpMetadata struct {
+			HttpHeaders    map[string]string
+			HttpStatusCode int
+		}
+		SdkResponseMetadata map[string]string
+	}
+	if err := json.Unmarshal([]byte(sx.Output), &meta); err != nil || meta.SdkHttpMetadata.HttpStatusCode != 200 ||
+		meta.SdkHttpMetadata.HttpHeaders["Content-Type"] != "application/x-amz-json-1.0" || meta.SdkResponseMetadata == nil {
+		t.Fatalf("sqs metadata %s", sx.Output)
+	}
 	if sqsTarget != "AmazonSQS.SendMessage" {
 		t.Fatal(sqsTarget)
 	}
@@ -151,13 +162,13 @@ func TestPhaseIQueryIntegrations(t *testing.T) {
 
 	missing := `{"StartAt":"Call","States":{"Call":{"Type":"Task","Resource":"arn:aws:states:::sqs:sendMessage","Parameters":{"QueueUrl":"https://sqs.local/missing","MessageBody":"hi"},"End":true}}}`
 	mx := runMachine(t, s, "sqs-missing", missing, "m", `{}`)
-	if mx.Status != store.ExecFailed || mx.Error != "SQS.QueueDoesNotExistException" || !strings.HasPrefix(mx.Cause, "The specified queue does not exist. (Service: SQS, Status Code: 400") {
+	if mx.Status != store.ExecFailed || mx.Error != "SQS.QueueDoesNotExistException" || mx.Cause != "The specified queue does not exist. (Service: AmazonSQS; Status Code: 400; Error Code: QueueDoesNotExist; Proxy: null)" {
 		t.Fatalf("sqs missing %s %s", mx.Error, mx.Cause)
 	}
 
 	snsDef := `{"StartAt":"Call","States":{"Call":{"Type":"Task","Resource":"arn:aws:states:::sns:publish","Parameters":{"TopicArn":"arn:aws:sns:us-east-1:123456789012:t","Message":"hi"},"End":true}}}`
 	nx := runMachine(t, s, "sns", snsDef, "n", `{}`)
-	if nx.Status != store.ExecSucceeded || nx.Output != `{"MessageId":"mid"}` {
+	if nx.Status != store.ExecSucceeded || withoutSdkMetadata(t, nx.Output) != `{"MessageId":"mid"}` {
 		t.Fatalf("sns %s %s %s", nx.Status, nx.Output, nx.Cause)
 	}
 	if !strings.Contains(snsBody, "Action=Publish") || !strings.Contains(snsBody, "Version=2010-03-31") || !strings.Contains(snsBody, "Message=hi") {
@@ -226,7 +237,7 @@ func TestPhaseIDynamoDBAndEventBridge(t *testing.T) {
 	if ex.Status != store.ExecSucceeded {
 		t.Fatalf("dynamodb %s %s %s %v", ex.Status, ex.Output, ex.Cause, typesOf(ex))
 	}
-	jsonEqual(t, ex.Output, `{"got":{"Item":{"pk":{"S":"a"},"n":{"N":"1"}}},"deleted":{"Attributes":{"pk":{"S":"a"}}}}`)
+	jsonEqual(t, withoutSdkMetadata(t, ex.Output), `{"got":{"Item":{"pk":{"S":"a"},"n":{"N":"1"}}},"deleted":{"Attributes":{"pk":{"S":"a"}}}}`)
 	wantTargets := []string{
 		"DynamoDB_20120810.GetItem",
 		"DynamoDB_20120810.PutItem",
@@ -240,7 +251,7 @@ func TestPhaseIDynamoDBAndEventBridge(t *testing.T) {
 
 	cond := `{"StartAt":"Put","States":{"Put":{"Type":"Task","Resource":"arn:aws:states:::dynamodb:putItem","Parameters":{"TableName":"T","Item":{"pk":{"S":"a"}},"ConditionExpression":"attribute_not_exists(pk)"},"End":true}}}`
 	cx := runMachine(t, s, "ddb-cond", cond, "c", `{}`)
-	if cx.Status != store.ExecFailed || cx.Error != "DynamoDB.ConditionalCheckFailedException" || !strings.HasPrefix(cx.Cause, "The conditional request failed (Service: DynamoDB, Status Code: 400") {
+	if cx.Status != store.ExecFailed || cx.Error != "DynamoDB.ConditionalCheckFailedException" || cx.Cause != "The conditional request failed (Service: AmazonDynamoDBv2; Status Code: 400; Error Code: ConditionalCheckFailedException; Proxy: null)" {
 		t.Fatalf("condition %s %s", cx.Error, cx.Cause)
 	}
 
@@ -249,7 +260,7 @@ func TestPhaseIDynamoDBAndEventBridge(t *testing.T) {
 	if bx.Status != store.ExecSucceeded {
 		t.Fatalf("events %s %s", bx.Error, bx.Cause)
 	}
-	jsonEqual(t, bx.Output, `{"Entries":[{"EventId":"e1"}],"FailedEntryCount":0}`)
+	jsonEqual(t, withoutSdkMetadata(t, bx.Output), `{"Entries":[{"EventId":"e1"}],"FailedEntryCount":0}`)
 	if ebTarget != "AWSEvents.PutEvents" {
 		t.Fatal(ebTarget)
 	}
@@ -404,4 +415,29 @@ func TestPhaseIStartExecutionSync(t *testing.T) {
 	if qx.Status != store.ExecFailed || qx.Error != "States.Runtime" || !strings.Contains(qx.Cause, "unsupported resource") || !strings.Contains(qx.Cause, "sqs:sendMessage.sync") || sqsSyncHits != 0 || countEvents(qx, "TaskScheduled") != 0 {
 		t.Fatalf("sqs sync %s %s hits %d %v", qx.Error, qx.Cause, sqsSyncHits, typesOf(qx))
 	}
+}
+
+// withoutSdkMetadata drops SdkHttpMetadata and SdkResponseMetadata from a
+// result and from each object directly inside it, for tests about the rest.
+func withoutSdkMetadata(t *testing.T, out string) string {
+	t.Helper()
+	var obj map[string]any
+	if err := json.Unmarshal([]byte(out), &obj); err != nil {
+		t.Fatalf("%s: %v", out, err)
+	}
+	strip := func(m map[string]any) {
+		delete(m, "SdkHttpMetadata")
+		delete(m, "SdkResponseMetadata")
+	}
+	strip(obj)
+	for _, v := range obj {
+		if m, ok := v.(map[string]any); ok {
+			strip(m)
+		}
+	}
+	text, err := json.Marshal(obj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(text)
 }

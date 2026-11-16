@@ -180,3 +180,27 @@ func TestErrorCode(t *testing.T) {
 		}
 	}
 }
+
+// TestModeledErrorName names an SQS error from its modeled type while the
+// Java v1 cause keeps the code SQS sent, as the AWS Emulator's Step Functions
+// reports it.
+func TestModeledErrorName(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/x-amz-json-1.0")
+		w.Header().Set("X-Amzn-Query-Error", "AWS.SimpleQueueService.NonExistentQueue;Sender")
+		w.WriteHeader(http.StatusBadRequest)
+		io.WriteString(w, `{"__type":"com.amazonaws.sqs#QueueDoesNotExist","message":"The specified queue does not exist."}`)
+	}))
+	defer srv.Close()
+	c := New(Config{Region: "us-east-1", Endpoints: map[string]string{"sqs": srv.URL}})
+	params := []byte(`{"QueueUrl":"https://sqs.local/q","MessageBody":"x"}`)
+	var se *ServiceError
+	if _, err := c.Call(context.Background(), "sqs", "sendMessage", params); !errors.As(err, &se) || se.Name != "Sqs.QueueDoesNotExistException" {
+		t.Fatalf("aws-sdk: %v", err)
+	}
+	_, err := c.CallIntegration(context.Background(), "arn:aws:states:::sqs:sendMessage", params)
+	if !errors.As(err, &se) || se.Name != "SQS.QueueDoesNotExistException" ||
+		se.Cause != "The specified queue does not exist. (Service: AmazonSQS; Status Code: 400; Error Code: AWS.SimpleQueueService.NonExistentQueue; Proxy: null)" {
+		t.Fatalf("integration: %v", err)
+	}
+}
