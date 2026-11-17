@@ -151,7 +151,7 @@ func TestAthenaSync(t *testing.T) {
 
 	f.badSQL = true
 	ex = runMachine(t, s, "athena-sync-bad", athenaMachine("arn:aws:states:::athena:startQueryExecution.sync", athenaQuery, ""), "run", `{}`)
-	if ex.Status != store.ExecFailed || ex.Error != "Athena.InvalidRequestException" || countEvents(ex, "TaskSubmitFailed") != 1 ||
+	if ex.Status != store.ExecFailed || ex.Error != "Athena.InvalidRequestException" || countEvents(ex, "TaskFailed") != 1 || countEvents(ex, "TaskSubmitFailed") != 0 ||
 		!strings.HasSuffix(ex.Cause, "(Service: AmazonAthena; Status Code: 400; Error Code: InvalidRequestException; Request ID: req-StartQueryExecution; Proxy: null)") {
 		t.Fatalf("%s %s %v", ex.Status, ex.Error, typesOf(ex))
 	}

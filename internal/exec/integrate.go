@@ -311,20 +311,18 @@ func sdkFailure(err error, parent, callCtx context.Context, taskWins bool, fallb
 func (r *Runner) invokeStartExecution(callCtx, parent context.Context, arn string, meta taskMeta, endpoint, mode string, taskWins bool) (string, *taskFailure) {
 	body, status, err := postJSON10(callCtx, r.httpClient(), endpoint, "AWSStepFunctions.StartExecution", meta.input)
 	if err != nil {
-		tf := transportFailure(err, parent, callCtx, taskWins, "StepFunctions.ServiceException")
-		tf.Submit = tf.Name != "" && !tf.Timeout && !tf.Halt && !tf.ExecDeadline
-		return "", tf
+		return "", transportFailure(err, parent, callCtx, taskWins, "StepFunctions.ServiceException")
 	}
 	if status < 200 || status > 299 {
-		return "", &taskFailure{Name: "StepFunctions.ServiceException", Cause: clip(body, 300), Submit: true}
+		return "", &taskFailure{Name: "StepFunctions.ServiceException", Cause: clip(body, 300)}
 	}
 	parsed, err := parseJSON(body)
 	if err != nil {
-		return "", &taskFailure{Name: "States.Runtime", Cause: "service response is not JSON", Submit: true}
+		return "", &taskFailure{Name: "States.Runtime", Cause: "service response is not JSON"}
 	}
 	started, err := compactValue(parsed)
 	if err != nil {
-		return "", &taskFailure{Name: "States.Runtime", Cause: err.Error(), Submit: true}
+		return "", &taskFailure{Name: "States.Runtime", Cause: err.Error()}
 	}
 	if mode == "" {
 		return started, nil
@@ -332,7 +330,7 @@ func (r *Runner) invokeStartExecution(callCtx, parent context.Context, arn strin
 	obj, _ := parsed.(map[string]any)
 	execARN, _ := obj["executionArn"].(string)
 	if execARN == "" {
-		return "", &taskFailure{Name: "States.Runtime", Cause: "StartExecution did not return executionArn", Submit: true}
+		return "", &taskFailure{Name: "States.Runtime", Cause: "StartExecution did not return executionArn"}
 	}
 	if !r.emit(parent, arn, storeHistorySubmitted(meta, started)) {
 		return "", &taskFailure{Halt: true}

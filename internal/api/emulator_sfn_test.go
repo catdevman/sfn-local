@@ -70,6 +70,11 @@ func compareWithEmulatorSFN(t *testing.T, s *Service, cfg aws.Config) {
 		ex := runSlow(t, s, "cmp-"+c.name, def)
 		ours := sfnRun{Status: string(ex.Status), Error: ex.Error, Cause: ex.Cause, Output: ex.Output}
 		want := theirs(c.name, def)
+		if c.name == "events-put" {
+			// The emulator's Step Functions adds SDK metadata to putEvents.
+			// The sdk-metadata recording shows AWS does not.
+			want.Output = withoutMetadata(t, want.Output)
+		}
 		if got, exp := maskRun(t, ours), maskRun(t, want); !reflect.DeepEqual(got, exp) {
 			t.Errorf("%s differs from the emulator's Step Functions:\n ours:   %+v\n theirs: %+v", c.name, got, exp)
 		}
@@ -168,4 +173,17 @@ func maskValue(v any, headers bool) any {
 		return l
 	}
 	return v
+}
+
+// withoutMetadata drops SdkHttpMetadata and SdkResponseMetadata from a result.
+func withoutMetadata(t *testing.T, out string) string {
+	t.Helper()
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(out), &obj); err != nil {
+		t.Fatalf("output %q: %v", out, err)
+	}
+	delete(obj, "SdkHttpMetadata")
+	delete(obj, "SdkResponseMetadata")
+	text, _ := json.Marshal(obj)
+	return string(text)
 }

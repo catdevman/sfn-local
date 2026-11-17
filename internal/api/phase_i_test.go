@@ -260,7 +260,8 @@ func TestPhaseIDynamoDBAndEventBridge(t *testing.T) {
 	if bx.Status != store.ExecSucceeded {
 		t.Fatalf("events %s %s", bx.Error, bx.Cause)
 	}
-	jsonEqual(t, withoutSdkMetadata(t, bx.Output), `{"Entries":[{"EventId":"e1"}],"FailedEntryCount":0}`)
+	// AWS adds no SDK metadata to putEvents, as the sdk-metadata recording shows.
+	jsonEqual(t, bx.Output, `{"Entries":[{"EventId":"e1"}],"FailedEntryCount":0}`)
 	if ebTarget != "AWSEvents.PutEvents" {
 		t.Fatal(ebTarget)
 	}
@@ -382,26 +383,26 @@ func TestPhaseIStartExecutionSync(t *testing.T) {
 	}
 
 	bad := runMachine(t, s, "start-bad", start("bad", "arn:aws:states:::states:startExecution.sync"), "a", `{}`)
-	if bad.Status != store.ExecFailed || bad.Error != "StepFunctions.ServiceException" || bad.Cause != "bad start" || countEvents(bad, "TaskSubmitFailed") != 1 || countEvents(bad, "TaskSubmitted") != 0 || countEvents(bad, "TaskSucceeded") != 0 {
+	if bad.Status != store.ExecFailed || bad.Error != "StepFunctions.ServiceException" || bad.Cause != "bad start" || countEvents(bad, "TaskFailed") != 1 || countEvents(bad, "TaskSubmitFailed") != 0 || countEvents(bad, "TaskSubmitted") != 0 || countEvents(bad, "TaskSucceeded") != 0 {
 		t.Fatalf("submit %s %s %v", bad.Error, bad.Cause, typesOf(bad))
 	}
 	hist, err := s.GetExecutionHistory(context.Background(), &gen.GetExecutionHistoryInput{ExecutionArn: sp(bad.ARN)})
 	if err != nil || hist.Events == nil {
 		t.Fatal(err)
 	}
-	sawSubmit := false
+	sawFailed := false
 	for _, ev := range *hist.Events {
-		if ev.Type == nil || *ev.Type != gen.HistoryEventTypeTaskSubmitFailed {
+		if ev.Type == nil || *ev.Type != gen.HistoryEventTypeTaskFailed {
 			continue
 		}
-		sawSubmit = true
-		d := ev.TaskSubmitFailedEventDetails
+		sawFailed = true
+		d := ev.TaskFailedEventDetails
 		if d == nil || str(d.Error) != "StepFunctions.ServiceException" || str(d.Cause) != "bad start" || str(d.Resource) != "startExecution.sync" || str(d.ResourceType) != "states" {
-			t.Fatalf("submit details %+v", d)
+			t.Fatalf("failed details %+v", d)
 		}
 	}
-	if !sawSubmit {
-		t.Fatal("history omitted TaskSubmitFailed")
+	if !sawFailed {
+		t.Fatal("history omitted TaskFailed")
 	}
 
 	sqs := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

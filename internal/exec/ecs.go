@@ -22,6 +22,25 @@ func ecsRunFailures(out string) *taskFailure {
 	return &taskFailure{Name: "AmazonECS.Unknown", Cause: clip(out, 32768)}
 }
 
+// withStartedBy sets StartedBy to "AWS Step Functions" on a runTask.sync
+// request that does not set it, as the ecs-sync recording shows in the
+// TaskScheduled parameters. Anything that is not an object passes through.
+func withStartedBy(params string) string {
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(params), &obj); err != nil || obj == nil {
+		return params
+	}
+	if _, ok := obj["StartedBy"]; ok {
+		return params
+	}
+	obj["StartedBy"] = json.RawMessage(`"AWS Step Functions"`)
+	text, err := json.Marshal(obj)
+	if err != nil {
+		return params
+	}
+	return string(text)
+}
+
 // ecsTask is the part of an ECS Task the .sync poll reads. The whole task
 // stays in raw for the result.
 type ecsTask struct {
@@ -73,9 +92,7 @@ func (t ecsTask) succeeded() bool {
 func (r *Runner) invokeECSSync(callCtx, parent context.Context, arn string, meta taskMeta, taskWins bool) (string, *taskFailure) {
 	out, err := r.SDK.CallIntegration(callCtx, ecsRunTask, []byte(meta.input))
 	if err != nil {
-		tf := sdkFailure(err, parent, callCtx, taskWins, "ECS.AmazonECSException")
-		tf.Submit = tf.Name != "" && !tf.Timeout && !tf.Halt && !tf.ExecDeadline
-		return "", tf
+		return "", sdkFailure(err, parent, callCtx, taskWins, "ECS.AmazonECSException")
 	}
 	if tf := ecsRunFailures(out); tf != nil {
 		return "", tf

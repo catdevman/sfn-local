@@ -58,8 +58,6 @@ type taskFailure struct {
 	Timeout      bool
 	ExecDeadline bool
 	Halt         bool
-	// Submit marks a .sync start failure. History records TaskSubmitFailed.
-	Submit bool
 }
 
 type lambdaTarget struct {
@@ -101,6 +99,9 @@ func (r *Runner) runTask(ctx context.Context, arn string, st *asl.State, input, 
 	meta := taskMeta{
 		kind: kind, state: st.Name, resource: st.Resource, shown: shownResource(st.Resource), resourceType: resourceTypeOf(st.Resource),
 		region: r.Region, input: effective, heartbeat: st.HeartbeatSeconds,
+	}
+	if st.Resource == ecsRunTask+".sync" {
+		meta.input = withStartedBy(effective)
 	}
 	retries := 0
 	for {
@@ -552,10 +553,10 @@ func (r *Runner) emitAttemptEnd(ctx context.Context, arn string, meta taskMeta, 
 		ev.HasResource = meta.shown != ""
 		ev.ResourceType = meta.resourceType
 		ev.HasResourceType = meta.resourceType != ""
+		// A start that fails is TaskFailed, not TaskSubmitFailed, as the
+		// task-tokens and ecs-sync recordings show.
 		if tf.Timeout {
 			ev.Type = "TaskTimedOut"
-		} else if tf.Submit {
-			ev.Type = "TaskSubmitFailed"
 		} else {
 			ev.Type = "TaskFailed"
 		}

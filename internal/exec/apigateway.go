@@ -113,19 +113,16 @@ func parseAPIGatewayRequest(raw string) (apiGatewayRequest, *taskFailure) {
 	req.query = url.Values(query)
 	switch req.method {
 	case "POST", "PUT", "PATCH":
+		// The body is always JSON, a string included, and goes without a
+		// Content-Type unless Headers sets one, as the apigateway-invoke
+		// recording shows.
 		if v, ok := obj["RequestBody"]; ok && v != nil {
-			text, isString := v.(string)
-			if !isString {
-				if !allowNull {
-					v = dropNulls(v)
-				}
-				text, err = compactValue(v)
-				if err != nil {
-					return req, apiGatewayParamErr("RequestBody: %v", err)
-				}
-				if req.headers.Get("Content-Type") == "" {
-					req.headers.Set("Content-Type", "application/json")
-				}
+			if !allowNull {
+				v = dropNulls(v)
+			}
+			text, err := compactValue(v)
+			if err != nil {
+				return req, apiGatewayParamErr("RequestBody: %v", err)
 			}
 			req.body = &text
 		}

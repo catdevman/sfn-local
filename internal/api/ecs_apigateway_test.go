@@ -165,7 +165,7 @@ func TestECSRunTaskSync(t *testing.T) {
 
 	f.failures, f.runErr = false, true
 	ex = runMachine(t, s, "ecs-sync-error", ecsMachine("arn:aws:states:::ecs:runTask.sync", ""), "run", `{}`)
-	if ex.Status != store.ExecFailed || ex.Error != "ECS.ClusterNotFoundException" || countEvents(ex, "TaskSubmitFailed") != 1 {
+	if ex.Status != store.ExecFailed || ex.Error != "ECS.ClusterNotFoundException" || countEvents(ex, "TaskFailed") != 1 || countEvents(ex, "TaskSubmitFailed") != 0 {
 		t.Fatalf("%s %s %s %v", ex.Status, ex.Error, ex.Cause, typesOf(ex))
 	}
 }
@@ -290,7 +290,7 @@ func TestAPIGatewayInvoke(t *testing.T) {
 	jsonEqual(t, mustCompact(t, out["ResponseBody"]), `{"myBills":[]}`)
 
 	ex = runMachine(t, s, "apigw-post", apiGatewayMachine(`{"ApiEndpoint":"abc123.execute-api.us-east-1.amazonaws.com","Method":"POST","Path":"/bills/add","RequestBody":{"billId":"b","gone":null}}`), "run", `{}`)
-	if ex.Status != store.ExecSucceeded || got.URL.Path != "/bills/add" || gotBody != `{"billId":"b"}` || got.Header.Get("Content-Type") != "application/json" {
+	if ex.Status != store.ExecSucceeded || got.URL.Path != "/bills/add" || gotBody != `{"billId":"b"}` || got.Header.Get("Content-Type") != "" {
 		t.Fatalf("%s %s %s %q", ex.Status, ex.Cause, got.URL, gotBody)
 	}
 	if jsonField(t, ex.Output, "StatusText") != "Created" || !strings.Contains(ex.Output, `"ResponseBody":""`) {
@@ -303,7 +303,7 @@ func TestAPIGatewayInvoke(t *testing.T) {
 	}
 
 	ex = runMachine(t, s, "apigw-string", apiGatewayMachine(`{"ApiEndpoint":"abc123.execute-api.us-east-1.amazonaws.com","Method":"POST","RequestBody":"raw text","Headers":{"Content-Type":["text/plain"]}}`), "run", `{}`)
-	if ex.Status != store.ExecSucceeded || gotBody != "raw text" || got.Header.Get("Content-Type") != "text/plain" {
+	if ex.Status != store.ExecSucceeded || gotBody != `"raw text"` || got.Header.Get("Content-Type") != "text/plain" {
 		t.Fatalf("%s %s %q", ex.Status, ex.Cause, gotBody)
 	}
 

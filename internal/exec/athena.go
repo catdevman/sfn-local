@@ -18,13 +18,11 @@ func (r *Runner) invokeAthenaSync(callCtx, parent context.Context, arn string, m
 	const fallback = "Athena.AmazonAthenaException"
 	out, err := r.SDK.CallIntegration(callCtx, athenaStartQuery, []byte(meta.input))
 	if err != nil {
-		tf := sdkFailure(err, parent, callCtx, taskWins, fallback)
-		tf.Submit = tf.Name != "" && !tf.Timeout && !tf.Halt && !tf.ExecDeadline
-		return "", tf
+		return "", sdkFailure(err, parent, callCtx, taskWins, fallback)
 	}
 	var started struct{ QueryExecutionId string }
 	if err := json.Unmarshal([]byte(out), &started); err != nil || started.QueryExecutionId == "" {
-		return "", &taskFailure{Name: "States.Runtime", Cause: "StartQueryExecution did not return a QueryExecutionId", Submit: true}
+		return "", &taskFailure{Name: "States.Runtime", Cause: "StartQueryExecution did not return a QueryExecutionId"}
 	}
 	req, _ := json.Marshal(map[string]string{"QueryExecutionId": started.QueryExecutionId})
 	if !r.emit(parent, arn, storeHistorySubmitted(meta, out)) {

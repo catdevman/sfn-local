@@ -34,7 +34,7 @@ var integrations = map[string]integration{
 	"arn:aws:states:::dynamodb:deleteItem":        {id: "dynamodb", action: "deleteItem", prefix: "DynamoDB", javaV1: "AmazonDynamoDBv2", metadata: true},
 	"arn:aws:states:::sqs:sendMessage":            {id: "sqs", action: "sendMessage", prefix: "SQS", asText: memberText("MessageBody"), javaV1: "AmazonSQS", metadata: true},
 	"arn:aws:states:::sns:publish":                {id: "sns", action: "publish", prefix: "SNS", asText: memberText("Message"), javaV1: "AmazonSNS", metadata: true},
-	"arn:aws:states:::events:putEvents":           {id: "eventbridge", action: "putEvents", prefix: "EventBridge", asText: entriesDetail, javaV1: "AmazonCloudWatchEvents", metadata: true},
+	"arn:aws:states:::events:putEvents":           {id: "eventbridge", action: "putEvents", prefix: "EventBridge", asText: entriesDetail, javaV1: "AmazonCloudWatchEvents"},
 	"arn:aws:states:::ecs:runTask":                {id: "ecs", action: "runTask", prefix: "ECS", fallback: "ECS.AmazonECSException", javaV1: "AmazonECS", metadata: true},
 	"arn:aws:states:::athena:startQueryExecution": {id: "athena", action: "startQueryExecution", prefix: "Athena", fallback: "Athena.AmazonAthenaException", javaV1: "AmazonAthena", metadata: true},
 	"arn:aws:states:::athena:stopQueryExecution":  {id: "athena", action: "stopQueryExecution", prefix: "Athena", fallback: "Athena.AmazonAthenaException", javaV1: "AmazonAthena", metadata: true},
