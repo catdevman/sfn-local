@@ -1,0 +1,272 @@
+package api
+
+import (
+	"crypto/md5"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/catdevman/sfn-local/internal/awscheck"
+)
+
+// The resources recordingServices and recordingAPI stand in for, named the way
+// cmd/awsrecord names its own.
+const (
+	checkPrefix  = "sfnlocal-check-local-"
+	checkAPIHost = "abc123defg.execute-api.us-east-1.amazonaws.com"
+)
+
+// localIntegrations is the IntegrationEnv the replay fakes answer for.
+var localIntegrations = &awscheck.IntegrationEnv{
+	ECSCluster:        checkPrefix + "cluster",
+	ECSTaskDefinition: checkPrefix + "task",
+	ECSSubnets:        []string{"subnet-0aaaaaaaaaaaaaaa1", "subnet-0aaaaaaaaaaaaaaa2", "subnet-0aaaaaaaaaaaaaaa3"},
+	ECSSecurityGroup:  "sg-0bbbbbbbbbbbbbbb1",
+	APIEndpoint:       checkAPIHost,
+	APIStage:          "test",
+	Table:             checkPrefix + "table",
+	QueueURL:          "https://sqs.us-east-1.amazonaws.com/123456789012/" + checkPrefix + "queue",
+	TopicARN:          "arn:aws:sns:us-east-1:123456789012:" + checkPrefix + "topic",
+}
+
+// localScrub hides the fake network IDs and API id as cmd/awsrecord hides
+// the real ones.
+var localScrub = map[string]string{
+	"subnet-0aaaaaaaaaaaaaaa1": "<subnet>", "subnet-0aaaaaaaaaaaaaaa2": "<subnet>", "subnet-0aaaaaaaaaaaaaaa3": "<subnet>",
+	"sg-0bbbbbbbbbbbbbbb1": "<sg>", "vpc-0ccccccccccccccc1": "<vpc>", "abc123defg": "<api>",
+}
+
+// recordingServices answers DynamoDB, SQS, SNS, EventBridge, and ECS the way
+// AWS does for the sdk-metadata and ecs-sync scenarios: the same members and
+// error codes, with values that differ where the scenario's comparison does
+// not look. The answers follow the recordings.
+type recordingServices struct {
+	mu    sync.Mutex
+	tasks map[string]*fakeTask
+	items map[string]string
+}
+
+type fakeTask struct {
+	id        string
+	exit      int
+	describes int
+	created   time.Time
+}
+
+func newRecordingServices() *recordingServices {
+	return &recordingServices{tasks: map[string]*fakeTask{}, items: map[string]string{}}
+}
+
+func (f *recordingServices) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	body, _ := io.ReadAll(r.Body)
+	w.Header().Set("x-amzn-RequestId", fakeUUID())
+	target := r.Header.Get("X-Amz-Target")
+	service, op, _ := strings.Cut(target, ".")
+	switch service {
+	case "DynamoDB_20120810":
+		f.dynamodb(w, op, body)
+	case "AmazonSQS":
+		f.sqs(w, body)
+	case "AWSEvents":
+		w.Header().Set("Content-Type", "application/x-amz-json-1.1")
+		io.WriteString(w, `{"Entries":[{"EventId":"`+fakeUUID()+`"}],"FailedEntryCount":0}`)
+	case "AmazonEC2ContainerServiceV20141113":
+		f.ecs(w, op, body)
+	default:
+		f.sns(w, r, body)
+	}
+}
+
+func (f *recordingServices) dynamodb(w http.ResponseWriter, op string, body []byte) {
+	w.Header().Set("Content-Type", "application/x-amz-json-1.0")
+	var in struct {
+		TableName string
+		Item      json.RawMessage
+	}
+	_ = json.Unmarshal(body, &in)
+	if in.TableName != localIntegrations.Table {
+		w.WriteHeader(http.StatusBadRequest)
+		io.WriteString(w, `{"__type":"com.amazonaws.dynamodb.v20120810#ResourceNotFoundException","message":"Requested resource not found"}`)
+		return
+	}
+	switch op {
+	case "PutItem":
+		f.items["a"] = string(in.Item)
+		io.WriteString(w, `{}`)
+	case "GetItem":
+		io.WriteString(w, `{"Item":`+f.items["a"]+`}`)
+	}
+}
+
+func (f *recordingServices) sqs(w http.ResponseWriter, body []byte) {
+	w.Header().Set("Content-Type", "application/x-amz-json-1.0")
+	var in struct{ QueueUrl, MessageBody string }
+	_ = json.Unmarshal(body, &in)
+	if in.QueueUrl != localIntegrations.QueueURL {
+		w.Header().Set("x-amzn-query-error", "AWS.SimpleQueueService.NonExistentQueue;Sender")
+		w.WriteHeader(http.StatusBadRequest)
+		io.WriteString(w, `{"__type":"com.amazonaws.sqs#QueueDoesNotExist","message":"The specified queue does not exist."}`)
+		return
+	}
+	sum := md5.Sum([]byte(in.MessageBody))
+	fmt.Fprintf(w, `{"MD5OfMessageBody":%q,"MessageId":%q}`, hex.EncodeToString(sum[:]), fakeUUID())
+}
+
+func (f *recordingServices) sns(w http.ResponseWriter, r *http.Request, body []byte) {
+	w.Header().Set("Content-Type", "text/xml")
+	r.Body = io.NopCloser(strings.NewReader(string(body)))
+	_ = r.ParseForm()
+	if r.PostForm.Get("TopicArn") != localIntegrations.TopicARN {
+		w.WriteHeader(http.StatusNotFound)
+		io.WriteString(w, `<ErrorResponse xmlns="http://sns.amazonaws.com/doc/2010-03-31/"><Error><Type>Sender</Type><Code>NotFound</Code><Message>Topic does not exist</Message></Error><RequestId>`+fakeUUID()+`</RequestId></ErrorResponse>`)
+		return
+	}
+	io.WriteString(w, `<PublishResponse xmlns="http://sns.amazonaws.com/doc/2010-03-31/"><PublishResult><MessageId>`+fakeUUID()+`</MessageId></PublishResult><ResponseMetadata><RequestId>`+fakeUUID()+`</RequestId></ResponseMetadata></PublishResponse>`)
+}
+
+// ecs runs each task through PROVISIONING, RUNNING, and STOPPED, one status
+// per DescribeTasks call. The container exits 3 when its command says so.
+func (f *recordingServices) ecs(w http.ResponseWriter, op string, body []byte) {
+	w.Header().Set("Content-Type", "application/x-amz-json-1.1")
+	var in struct {
+		Cluster   string
+		Tasks     []string
+		Overrides struct {
+			ContainerOverrides []struct{ Command []string }
+		}
+	}
+	_ = json.Unmarshal(body, &in)
+	if !strings.HasSuffix(in.Cluster, localIntegrations.ECSCluster) {
+		w.WriteHeader(http.StatusBadRequest)
+		io.WriteString(w, `{"__type":"ClusterNotFoundException","message":"Cluster not found."}`)
+		return
+	}
+	var tasks []any
+	switch op {
+	case "RunTask":
+		t := &fakeTask{id: strings.ReplaceAll(fakeUUID(), "-", ""), created: time.Now()}
+		for _, o := range in.Overrides.ContainerOverrides {
+			if strings.Contains(strings.Join(o.Command, " "), "exit 3") {
+				t.exit = 3
+			}
+		}
+		f.tasks[t.id] = t
+		tasks = append(tasks, t.describe("PROVISIONING"))
+	case "DescribeTasks":
+		for _, arn := range in.Tasks {
+			t := f.tasks[arn[strings.LastIndexByte(arn, '/')+1:]]
+			if t == nil {
+				continue
+			}
+			t.describes++
+			status := "RUNNING"
+			if t.describes >= 2 {
+				status = "STOPPED"
+			}
+			tasks = append(tasks, t.describe(status))
+		}
+	case "StopTask":
+		io.WriteString(w, `{}`)
+		return
+	}
+	json.NewEncoder(w).Encode(map[string]any{"tasks": tasks, "failures": []any{}})
+}
+
+// describe is the task as ECS describes a Fargate task in awsvpc mode.
+func (t *fakeTask) describe(status string) map[string]any {
+	const account, region = "123456789012", "us-east-1"
+	cluster := "arn:aws:ecs:" + region + ":" + account + ":cluster/" + localIntegrations.ECSCluster
+	taskARN := "arn:aws:ecs:" + region + ":" + account + ":task/" + localIntegrations.ECSCluster + "/" + t.id
+	at := float64(t.created.Unix())
+	container := map[string]any{
+		"containerArn": "arn:aws:ecs:" + region + ":" + account + ":container/" + localIntegrations.ECSCluster + "/" + t.id + "/" + fakeUUID(),
+		"taskArn":      taskARN, "name": "app", "image": "public.ecr.aws/docker/library/busybox:stable",
+		"lastStatus": status, "networkInterfaces": []any{}, "cpu": "0",
+	}
+	task := map[string]any{
+		"attachments": []any{map[string]any{"id": fakeUUID(), "type": "ElasticNetworkInterface", "status": "PRECREATED",
+			"details": []any{map[string]any{"name": "subnetId", "value": localIntegrations.ECSSubnets[0]}}}},
+		"attributes":           []any{map[string]any{"name": "ecs.cpu-architecture", "value": "x86_64"}},
+		"availabilityZone":     region + "a",
+		"clusterArn":           cluster,
+		"containers":           []any{container},
+		"cpu":                  "256",
+		"createdAt":            at,
+		"desiredStatus":        "RUNNING",
+		"enableExecuteCommand": false,
+		"group":                "family:" + localIntegrations.ECSTaskDefinition,
+		"lastStatus":           status,
+		"launchType":           "FARGATE",
+		"memory":               "512",
+		"overrides":            map[string]any{"containerOverrides": []any{map[string]any{"name": "app"}}, "inferenceAcceleratorOverrides": []any{}},
+		"platformVersion":      "1.4.0",
+		"platformFamily":       "Linux",
+		"tags":                 []any{},
+		"taskArn":              taskARN,
+		"taskDefinitionArn":    "arn:aws:ecs:" + region + ":" + account + ":task-definition/" + localIntegrations.ECSTaskDefinition + ":1",
+		"version":              1,
+		"ephemeralStorage":     map[string]any{"sizeInGiB": 20},
+	}
+	if status == "STOPPED" {
+		container["exitCode"] = t.exit
+		task["desiredStatus"] = "STOPPED"
+		task["stopCode"] = "EssentialContainerExited"
+		task["stoppedReason"] = "Essential container in task exited"
+		task["stoppedAt"] = at
+		task["stoppingAt"] = at
+		task["executionStoppedAt"] = at
+	}
+	return task
+}
+
+// recordingAPI answers as the REST API cmd/awsrecord deploys, at stage test.
+func recordingAPI(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("x-amzn-RequestId", fakeUUID())
+	if r.Host != checkAPIHost {
+		w.WriteHeader(http.StatusForbidden)
+		io.WriteString(w, `{"message":"Forbidden"}`)
+		return
+	}
+	body, _ := io.ReadAll(r.Body)
+	// API Gateway's $input.body is {} for a request with no body.
+	if len(body) == 0 {
+		body = []byte("{}")
+	}
+	switch r.URL.Path {
+	case "/test/echo":
+		echo, _ := json.Marshal(map[string]any{"echo": map[string]string{
+			"method": r.Method, "path": "/echo", "query": r.URL.Query().Get("q"), "header": r.Header.Get("X-Test"),
+			"contentType": r.Header.Get("Content-Type"), "body": string(body),
+		}})
+		w.Header().Set("Content-Type", "application/json")
+		w.Write(echo)
+	case "/test/text":
+		w.Header().Set("Content-Type", "text/plain")
+		io.WriteString(w, "hello")
+	case "/test/fail":
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		io.WriteString(w, `{"error":"bad"}`)
+	default:
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("x-amzn-ErrorType", "MissingAuthenticationTokenException")
+		w.WriteHeader(http.StatusForbidden)
+		io.WriteString(w, `{"message":"Missing Authentication Token"}`)
+	}
+}
+
+// fakeUUID is a random version 4 UUID.
+func fakeUUID() string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b)
+	b[6], b[8] = b[6]&0x0f|0x40, b[8]&0x3f|0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:])
+}

@@ -4,9 +4,14 @@
 //
 // It uses the AWS CLI's credentials and region (AWS_PROFILE, AWS_REGION, and
 // the shared config files). It creates two IAM roles, one S3 bucket, one
-// Lambda function, and a few state machines, all named sfnlocal-check-<id>-...,
-// and deletes them when it finishes unless -keep is set. A run costs a few
-// cents at most.
+// Lambda function, an ECS cluster and Fargate task definition, a REST API, a
+// DynamoDB table, an SQS queue, an SNS topic, and a few state machines, all
+// named sfnlocal-check-<id>-..., and deletes them when it finishes unless
+// -keep is set. ecs-sync runs three short Fargate tasks in the default VPC's
+// default subnets and security group, with public IPs to pull their image,
+// and creates ECS's service-linked role if the account has none.
+// Step Functions keeps the EventBridge rule it creates for ECS .sync,
+// StepFunctionsGetEventsForECSTaskRule. A run costs a few cents at most.
 package main
 
 import (
@@ -52,7 +57,7 @@ func main() {
 	out := flag.String("out", filepath.Join("internal", "awscheck", "testdata"), "Directory for the recordings.")
 	only := flag.String("only", "", "Comma-separated scenario names. Empty runs every scenario.")
 	keep := flag.Bool("keep", false, "Leave the role, bucket, and state machines in the account.")
-	timeout := flag.Duration("timeout", 5*time.Minute, "How long one execution may run.")
+	timeout := flag.Duration("timeout", 10*time.Minute, "How long one execution may run.")
 	flag.Parse()
 	if err := run(*out, *only, *keep, *timeout); err != nil {
 		fmt.Fprintln(os.Stderr, "awsrecord:", err)
@@ -103,6 +108,9 @@ func run(outDir, only string, keep bool, timeout time.Duration) error {
 	if _, err := iamc.PutRolePolicy(ctx, &iam.PutRolePolicyInput{RoleName: &roleName, PolicyName: aws.String("scenarios"), PolicyDocument: aws.String(rolePolicy(bucket))}); err != nil {
 		return fmt.Errorf("put role policy: %w", err)
 	}
+	if _, err := iamc.PutRolePolicy(ctx, &iam.PutRolePolicyInput{RoleName: &roleName, PolicyName: aws.String("integrations"), PolicyDocument: aws.String(integrationPolicy)}); err != nil {
+		return fmt.Errorf("put role policy: %w", err)
+	}
 	fmt.Println("waiting for the role to work ...")
 	if err := env.WaitForRole(ctx, 4*time.Minute); err != nil {
 		return err
@@ -116,7 +124,8 @@ func run(outDir, only string, keep bool, timeout time.Duration) error {
 			want[name] = true
 		}
 	}
-	if len(want) == 0 || want["lambda-invoke"] || want["task-tokens"] {
+	all := len(want) == 0
+	if all || want["lambda-invoke"] || want["task-tokens"] || want["apigateway-invoke"] {
 		fmt.Println("creating the echo function ...")
 		fn, drop, err := echoFunction(ctx, cfg, iamc, prefix)
 		if drop != nil && !keep {
@@ -126,6 +135,31 @@ func run(outDir, only string, keep bool, timeout time.Duration) error {
 			return err
 		}
 		env.Function = fn
+	}
+	env.Integrations = &awscheck.IntegrationEnv{}
+	env.Scrub = map[string]string{}
+	provision := []struct {
+		scenario string
+		make     func() (func(), error)
+	}{
+		{"sdk-metadata", func() (func(), error) { return metadataResources(ctx, cfg, prefix, env.Integrations) }},
+		{"ecs-sync", func() (func(), error) { return ecsResources(ctx, cfg, prefix, env.Integrations, env.Scrub) }},
+		{"apigateway-invoke", func() (func(), error) {
+			return apiResources(ctx, cfg, prefix, account, env.Function, env.Integrations, env.Scrub)
+		}},
+	}
+	for _, p := range provision {
+		if !all && !want[p.scenario] {
+			continue
+		}
+		fmt.Printf("creating the %s resources ...\n", p.scenario)
+		drop, err := p.make()
+		if drop != nil && !keep {
+			defer drop()
+		}
+		if err != nil {
+			return err
+		}
 	}
 	failed := 0
 	for _, sc := range awscheck.Scenarios {
@@ -181,8 +215,10 @@ func cleanup(ctx context.Context, env *awscheck.Env, iamc *iam.Client, s3c *s3.C
 	if _, err := s3c.DeleteBucket(ctx, &s3.DeleteBucketInput{Bucket: &env.Bucket}); err != nil {
 		fmt.Fprintln(os.Stderr, "cleanup: delete bucket:", err)
 	}
-	if _, err := iamc.DeleteRolePolicy(ctx, &iam.DeleteRolePolicyInput{RoleName: &roleName, PolicyName: aws.String("scenarios")}); err != nil {
-		fmt.Fprintln(os.Stderr, "cleanup: delete role policy:", err)
+	for _, policy := range []string{"scenarios", "integrations"} {
+		if _, err := iamc.DeleteRolePolicy(ctx, &iam.DeleteRolePolicyInput{RoleName: &roleName, PolicyName: aws.String(policy)}); err != nil {
+			fmt.Fprintln(os.Stderr, "cleanup: delete role policy:", err)
+		}
 	}
 	if _, err := iamc.DeleteRole(ctx, &iam.DeleteRoleInput{RoleName: &roleName}); err != nil {
 		fmt.Fprintln(os.Stderr, "cleanup: delete role:", err)

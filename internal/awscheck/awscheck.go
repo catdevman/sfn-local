@@ -46,6 +46,12 @@ type Env struct {
 	RoleWait time.Duration
 	// Function is a Lambda function that returns {"echo": <event>}.
 	Function string
+	// Integrations names the resources the ecs-sync, apigateway-invoke, and
+	// sdk-metadata scenarios call.
+	Integrations *IntegrationEnv
+	// Scrub maps literal values, such as subnet IDs, to the placeholders that
+	// replace them when a result is normalized.
+	Scrub map[string]string
 
 	machines   []string
 	activities []string
@@ -80,6 +86,9 @@ var Scenarios = []Scenario{
 	{"express-sync", expressSync},
 	{"map-concurrent", mapConcurrent},
 	{"redrive-states", redriveStates},
+	{"sdk-metadata", sdkMetadata},
+	{"apigateway-invoke", apigatewayInvoke},
+	{"ecs-sync", ecsSync},
 }
 
 func executionStatus(ctx context.Context, e *Env) (map[string]any, error) {
@@ -531,8 +540,11 @@ var (
 	uuidPattern    = regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`)
 	timePattern    = regexp.MustCompile(`\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})`)
 	httpDate       = regexp.MustCompile(`[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT`)
-	requestPattern = regexp.MustCompile(`Request ID: [^,)]*`)
+	requestPattern = regexp.MustCompile(`Request ID: [^,;)]*`)
 	causePattern   = regexp.MustCompile(`^(?s)(.*) \((Service: [^,]+, Status Code: \d+)(, Request ID: <id>)?(, Extended Request ID: <id>)?\)( \(SDK Attempt Count: \d+\))?$`)
+	// causeV1Pattern is the AWS SDK for Java v1 cause of an optimized
+	// integration error.
+	causeV1Pattern = regexp.MustCompile(`^(?s)(.*) \((Service: [^;]+; Status Code: \d+; Error Code: [^;]+)(; Request ID: <id>)?; Proxy: null\)$`)
 )
 
 // opaqueKeys hold values that differ on every run.
@@ -577,6 +589,11 @@ func (e *Env) Normalize(v any) any {
 }
 
 func (e *Env) normString(s string) string {
+	for value, placeholder := range e.Scrub {
+		if value != "" {
+			s = strings.ReplaceAll(s, value, placeholder)
+		}
+	}
 	// The bucket name starts with the prefix, so it goes first.
 	if e.Bucket != "" {
 		s = strings.ReplaceAll(s, e.Bucket, "<bucket>")
@@ -589,6 +606,7 @@ func (e *Env) normString(s string) string {
 		return "<region>"
 	}
 	s = strings.ReplaceAll(s, ":"+e.Region+":", ":<region>:")
+	s = strings.ReplaceAll(s, "."+e.Region+".", ".<region>.")
 	s = uuidPattern.ReplaceAllString(s, "<uuid>")
 	s = timePattern.ReplaceAllString(s, "<time>")
 	s = httpDate.ReplaceAllString(s, "<time>")
@@ -596,15 +614,20 @@ func (e *Env) normString(s string) string {
 }
 
 // Loosen drops what a fake service decides rather than this server: the
-// message and request ID of an aws-sdk error cause, and the HTTP headers an
-// optimized integration passes through. The header names stay.
+// message and request ID of an aws-sdk error cause, the HTTP headers an
+// optimized integration or API Gateway passes through, and the request ID in
+// SdkResponseMetadata, which DynamoDB does not write as a UUID.
 func Loosen(v any) any {
 	switch x := v.(type) {
 	case map[string]any:
 		out := make(map[string]any, len(x))
 		for k, val := range x {
-			if k == "AllHttpHeaders" || k == "HttpHeaders" {
+			if k == "AllHttpHeaders" || k == "HttpHeaders" || k == "Headers" {
 				out[k] = "<headers>"
+				continue
+			}
+			if meta, ok := val.(map[string]any); ok && k == "SdkResponseMetadata" && meta["RequestId"] != nil {
+				out[k] = map[string]any{"RequestId": "<id>"}
 				continue
 			}
 			out[k] = Loosen(val)
@@ -622,7 +645,8 @@ func Loosen(v any) any {
 			text, _ := json.Marshal(Loosen(inner))
 			return string(text)
 		}
-		return causePattern.ReplaceAllString(x, "<message> ($2)$5")
+		x = causePattern.ReplaceAllString(x, "<message> ($2)$5")
+		return causeV1Pattern.ReplaceAllString(x, "<message> ($2$3; Proxy: null)")
 	default:
 		return v
 	}

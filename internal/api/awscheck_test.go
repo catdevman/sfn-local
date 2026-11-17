@@ -63,15 +63,16 @@ func TestAWSRecordings(t *testing.T) {
 			if want == nil {
 				return
 			}
-			if diffs := awscheck.Diff(awscheck.Loosen(want), awscheck.Loosen(got)); len(diffs) > 0 {
+			if diffs := awscheck.Diff(awscheck.LoosenFor(sc.Name, want), awscheck.LoosenFor(sc.Name, got)); len(diffs) > 0 {
 				t.Errorf("%d differences from AWS:\n%s", len(diffs), strings.Join(diffs, "\n"))
 			}
 		})
 	}
 }
 
-// localEnv serves this server over HTTP, with an in-memory S3 and a fake
-// that answers Lambda, SSM, and Secrets Manager with not-found errors.
+// localEnv serves this server over HTTP, with an in-memory S3, a fake that
+// answers Lambda, SSM, and Secrets Manager with not-found errors, and the
+// recording fakes for the optimized integrations.
 func localEnv(t *testing.T) *awscheck.Env {
 	s := newService()
 	surface, err := LoadSurface()
@@ -84,17 +85,25 @@ func localEnv(t *testing.T) *awscheck.Env {
 	t.Cleanup(store.Close)
 	missing := httptest.NewServer(http.HandlerFunc(fakeServices))
 	t.Cleanup(missing.Close)
+	services := httptest.NewServer(newRecordingServices())
+	t.Cleanup(services.Close)
+	gateway := httptest.NewServer(http.HandlerFunc(recordingAPI))
+	t.Cleanup(gateway.Close)
 	s.Runner.SDK = sdk.New(sdk.Config{Region: "us-east-1", AccessKeyID: "local", SecretAccessKey: "local", Endpoints: map[string]string{
 		"s3": store.URL, "sfn": api.URL, "lambda": missing.URL, "ssm": missing.URL, "secretsmanager": missing.URL,
+		"dynamodb": services.URL, "sqs": services.URL, "sns": services.URL, "eventbridge": services.URL, "ecs": services.URL,
 	}})
 	s.Runner.LambdaEndpoint = missing.URL
+	s.Runner.APIGatewayEndpoint = gateway.URL
+	s.Runner.SyncPoll = 5 * time.Millisecond
 	creds := credentials.NewStaticCredentialsProvider("local", "local", "")
 	return &awscheck.Env{
 		SFN: sfn.New(sfn.Options{Region: "us-east-1", Credentials: creds, BaseEndpoint: aws.String(api.URL), HTTPClient: unprefixed{}}),
 		S3: s3.New(s3.Options{Region: "us-east-1", Credentials: creds, BaseEndpoint: aws.String(store.URL), UsePathStyle: true,
 			RequestChecksumCalculation: aws.RequestChecksumCalculationWhenRequired}),
 		Account: "123456789012", Region: "us-east-1", RoleARN: roleARN,
-		Bucket: "sfnlocal-check-local-123456789012", Prefix: "sfnlocal-check-local-",
+		Bucket: "sfnlocal-check-local-123456789012", Prefix: checkPrefix,
+		Integrations: localIntegrations, Scrub: localScrub,
 		Poll: 5 * time.Millisecond, Timeout: 10 * time.Second, Function: echoFunction,
 	}
 }

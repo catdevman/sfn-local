@@ -293,7 +293,9 @@ These stay deferred for the life of this plan.
 - [x] Record against AWS, then fix or document each difference. Every recorded scenario matches.
 - [x] Parallel, inline Map, Retry and Catch, redrive inside Parallel and Map, `StopExecution`, versions and aliases, pending and `JSONL` exports, a stopped Map Run, and a real Lambda invoke, recorded and matched.
 - [x] Runtime error causes for JSONPath and JSONata, with `EvaluationFailed`; task tokens, activities, and `StartSyncExecution`; a concurrent inline Map; and a redrive of a Pass, Choice, and Wait, recorded and matched.
-- [ ] Record ECS `.sync`, Athena, and API Gateway against AWS: each `.sync` result and failure cause, the `ResponseBody` rule, and the SDK metadata and Java v1 error cause on every optimized integration, which so far match only the AWS Emulator's Step Functions.
+- [x] `sdk-metadata`, `apigateway-invoke`, and `ecs-sync` scenarios, with their resources in `cmd/awsrecord` and replay fakes.
+- [x] Record API Gateway, and the SDK metadata and Java v1 error causes of DynamoDB, SQS, SNS, and EventBridge. Fixed from the recordings: `putEvents` has no SDK metadata, API Gateway sends every `RequestBody` as JSON with no default `Content-Type`, and a failed start is `TaskFailed`, never `TaskSubmitFailed`. `runTask.sync` adds `StartedBy`.
+- [ ] Record ECS `.sync`: the `.sync` result, the exit-3 failure cause, and the task's members. Athena is not recorded either.
 
 ## Phase D — Distributed Map
 
