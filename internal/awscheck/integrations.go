@@ -2,6 +2,7 @@ package awscheck
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"regexp"
@@ -25,6 +26,38 @@ type IntegrationEnv struct {
 	// Table has a string hash key pk. QueueURL and TopicARN are a standard
 	// queue and topic.
 	Table, QueueURL, TopicARN string
+	// HTTPEndpoint is the base URL, ending in /, of the HTTP echo service
+	// http-invoke calls. See httpInvoke for its paths.
+	HTTPEndpoint string
+	// APIKeyConnection, BasicConnection, and OAuthConnection are EventBridge
+	// connection ARNs of each authorization type. See Connections.
+	APIKeyConnection, BasicConnection, OAuthConnection string
+}
+
+// Connection is one http-invoke connection as EventBridge CreateConnection
+// takes it, and as a connections file lists it.
+type Connection struct {
+	AuthorizationType string
+	AuthParameters    json.RawMessage
+}
+
+// Connections are the http-invoke connections by kind: apiKey, basic, and
+// oauth. Only apiKey has invocation parameters, so basic shows a request
+// with none. httpEndpoint is IntegrationEnv.HTTPEndpoint. The values are test
+// values, so the recordings can keep them.
+func Connections(httpEndpoint string) map[string]Connection {
+	return map[string]Connection{
+		"apiKey": {"API_KEY", json.RawMessage(`{"ApiKeyAuthParameters":{"ApiKeyName":"x-api-key","ApiKeyValue":"local-api-key-value"},
+			"InvocationHttpParameters":{"HeaderParameters":[{"Key":"X-Conn-Header","Value":"conn-header","IsValueSecret":false}],
+				"QueryStringParameters":[{"Key":"connq","Value":"conn query","IsValueSecret":false}],
+				"BodyParameters":[{"Key":"connb","Value":"conn-body","IsValueSecret":false}]}}`)},
+		"basic": {"BASIC", json.RawMessage(`{"BasicAuthParameters":{"Username":"local-user","Password":"local-password"}}`)},
+		"oauth": {"OAUTH_CLIENT_CREDENTIALS", json.RawMessage(`{"OAuthParameters":{"AuthorizationEndpoint":` + quote(httpEndpoint+"oauth/token") + `,"HttpMethod":"POST",
+			"ClientParameters":{"ClientID":"local-client","ClientSecret":"local-client-secret"},
+			"OAuthHttpParameters":{"BodyParameters":[{"Key":"scope","Value":"read write","IsValueSecret":false}],
+				"HeaderParameters":[{"Key":"X-OAuth-Header","Value":"oauth-header","IsValueSecret":false}],
+				"QueryStringParameters":[{"Key":"audience","Value":"local","IsValueSecret":false}]}}}`)},
+	}
 }
 
 // catchTo is a Task state that records its result or its error at $.<name>
@@ -162,6 +195,97 @@ func apigatewayInvoke(ctx context.Context, e *Env) (map[string]any, error) {
 	return e.runAll(ctx, "apigateway", def)
 }
 
+// httpInvoke calls an HTTPS echo service through each connection type. Its
+// paths are: echo, answering {"echo": {...}} with the method, path, raw query,
+// headers (less x-amzn-* and x-forwarded-*), and body it received; text,
+// answering text/plain hello; status/<code>, answering that status with
+// {"error":"bad"}; and oauth/token, answering an OAuth client-credentials
+// token whose access_token is the base64url JSON of the token request it got,
+// headers included.
+// It records the headers, query, and body Step Functions sends, how each
+// Transform encodes a body, the result shape, and the error names.
+func httpInvoke(ctx context.Context, e *Env) (map[string]any, error) {
+	in := e.Integrations
+	if in == nil || in.HTTPEndpoint == "" {
+		return nil, errors.New("http-invoke needs an HTTP endpoint and connections")
+	}
+	call := func(method, path, conn, extra string) string {
+		return `{"ApiEndpoint":` + quote(in.HTTPEndpoint+path) + `,"Method":"` + method + `","Authentication":{"ConnectionArn":` + quote(conn) + `}` + extra + `}`
+	}
+	form := func(format string) string {
+		return `,"RequestBody":{"a":1,"list":["p","q"],"nested":{"k":"v"},"s":"x y&z"},"Headers":{"Content-Type":"application/x-www-form-urlencoded"},` +
+			`"Transform":{"RequestBodyEncoding":"URL_ENCODED","RequestEncodingOptions":{"ArrayFormat":"` + format + `"}}`
+	}
+	missingConn := "arn:aws:events:" + e.Region + ":" + e.Account + ":connection/" + e.Prefix + "missing/00000000-0000-0000-0000-000000000000"
+	key := in.APIKeyConnection
+	def := `{"StartAt":"Get","States":{` +
+		catchTo("Get", "http:invoke", call("GET", "echo", key, `,"QueryParameters":{"multi":"a b","q":"1"},"Headers":{"X-Test":"a"}`), "PostJson") + `,` +
+		catchTo("PostJson", "http:invoke", call("POST", "echo", key, `,"RequestBody":{"a":1,"gone":null,"nested":{"x":null,"y":"z"}}`), "StringWithBodyParams") + `,` +
+		catchTo("StringWithBodyParams", "http:invoke", call("POST", "echo", key, `,"RequestBody":"raw text"`), "PostString") + `,` +
+		catchTo("PostString", "http:invoke", call("POST", "echo", in.BasicConnection, `,"RequestBody":"raw text","Headers":{"Content-Type":"text/plain"}`), "PutNumber") + `,` +
+		catchTo("PutNumber", "http:invoke", call("PUT", "echo", in.BasicConnection, `,"RequestBody":42`), "Patch") + `,` +
+		catchTo("Patch", "http:invoke", call("PATCH", "echo", in.BasicConnection, `,"QueryParameters":{"q":"1"},"RequestBody":{"b":[1,2]}`), "Delete") + `,` +
+		catchTo("Delete", "http:invoke", call("DELETE", "echo", key, ""), "FormBrackets") + `,` +
+		catchTo("FormBrackets", "http:invoke", call("POST", "echo", key, form("BRACKETS")), "FormIndices") + `,` +
+		catchTo("FormIndices", "http:invoke", call("POST", "echo", key, form("INDICES")), "FormRepeat") + `,` +
+		catchTo("FormRepeat", "http:invoke", call("POST", "echo", key, form("REPEAT")), "FormCommas") + `,` +
+		catchTo("FormCommas", "http:invoke", call("POST", "echo", key, form("COMMAS")), "Basic") + `,` +
+		catchTo("Basic", "http:invoke", call("GET", "echo", in.BasicConnection, ""), "OAuth") + `,` +
+		catchTo("OAuth", "http:invoke", call("POST", "echo", in.OAuthConnection, `,"RequestBody":{"a":1}`), "Text") + `,` +
+		catchTo("Text", "http:invoke", call("GET", "text", key, ""), "Status400") + `,` +
+		catchTo("Status400", "http:invoke", call("GET", "status/400", key, ""), "Status503") + `,` +
+		catchTo("Status503", "http:invoke", call("GET", "status/503", key, ""), "MissingConnection") + `,` +
+		catchTo("MissingConnection", "http:invoke", call("GET", "echo", missingConn, ""), "Unreachable") + `,` +
+		catchTo("Unreachable", "http:invoke", `{"ApiEndpoint":"https://`+e.Prefix+`missing.invalid/echo","Method":"GET","Authentication":{"ConnectionArn":`+quote(key)+`}}`, "Done") + `,
+		"Done":{"Type":"Pass","End":true}}}`
+	doc, err := e.runAll(ctx, "http-invoke", def)
+	if err != nil {
+		return nil, err
+	}
+	return decodeBearer(doc), nil
+}
+
+var bearerPattern = regexp.MustCompile(`Bearer ([A-Za-z0-9_-]{16,})`)
+
+// decodeBearer replaces each bearer token that is the base64url JSON of an
+// OAuth token request, as the echo service's oauth/token issues, with that
+// JSON, so a recording shows what the token request carried.
+func decodeBearer(doc map[string]any) map[string]any {
+	var walk func(any) any
+	walk = func(v any) any {
+		switch x := v.(type) {
+		case map[string]any:
+			out := make(map[string]any, len(x))
+			for k, val := range x {
+				out[k] = walk(val)
+			}
+			return out
+		case []any:
+			out := make([]any, len(x))
+			for i, val := range x {
+				out[i] = walk(val)
+			}
+			return out
+		case string:
+			var inner any
+			if (strings.HasPrefix(x, "{") || strings.HasPrefix(x, "[")) && json.Unmarshal([]byte(x), &inner) == nil {
+				text, _ := json.Marshal(walk(inner))
+				return string(text)
+			}
+			return bearerPattern.ReplaceAllStringFunc(x, func(m string) string {
+				raw, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(m, "Bearer "))
+				if err != nil || !json.Valid(raw) {
+					return m
+				}
+				return "Bearer " + string(raw)
+			})
+		}
+		return v
+	}
+	m, _ := walk(doc).(map[string]any)
+	return m
+}
+
 // sdkMetadata calls DynamoDB, SQS, SNS, and EventBridge once each, and
 // DynamoDB, SQS, and SNS once more on a missing resource, for the SDK
 // metadata on each result and the Java v1 cause of each error.
@@ -200,11 +324,57 @@ var shapeKeep = map[string]bool{
 var shaped = map[string]bool{"ecs-sync": true}
 
 // LoosenFor is Loosen, then the shaped comparison for the scenarios that use
-// it.
+// it, and http-invoke's token request without its HTTP client's headers.
 func LoosenFor(scenario string, v any) any {
 	v = Loosen(v)
 	if shaped[scenario] {
 		v = shape("", v)
+	}
+	if scenario == "http-invoke" {
+		v = loosenTokenClient(v)
+	}
+	return v
+}
+
+// tokenClientHeaders are the OAuth token request headers that name the HTTP
+// client making it: EventBridge's Java client on AWS, Go's here.
+var tokenClientHeaders = []string{"user-agent", "accept-encoding"}
+
+// loosenTokenClient masks tokenClientHeaders in each decoded bearer token
+// request, and writes it with sorted keys.
+func loosenTokenClient(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(x))
+		for k, val := range x {
+			out[k] = loosenTokenClient(val)
+		}
+		return out
+	case []any:
+		out := make([]any, len(x))
+		for i, val := range x {
+			out[i] = loosenTokenClient(val)
+		}
+		return out
+	case string:
+		var inner any
+		if (strings.HasPrefix(x, "{") || strings.HasPrefix(x, "[")) && json.Unmarshal([]byte(x), &inner) == nil {
+			text, _ := json.Marshal(loosenTokenClient(inner))
+			return string(text)
+		}
+		var req map[string]any
+		if rest, ok := strings.CutPrefix(x, "Bearer "); ok && json.Unmarshal([]byte(rest), &req) == nil {
+			if headers, ok := req["headers"].(map[string]any); ok {
+				for _, h := range tokenClientHeaders {
+					if _, ok := headers[h]; ok {
+						headers[h] = "<client>"
+					}
+				}
+			}
+			text, _ := json.Marshal(req)
+			return "Bearer " + string(text)
+		}
+		return x
 	}
 	return v
 }

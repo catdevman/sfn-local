@@ -1,0 +1,169 @@
+{
+  "apiKey": {
+    "describeConnection": {
+      "AuthParameters": {
+        "ApiKeyAuthParameters": {
+          "ApiKeyName": "x-api-key"
+        },
+        "InvocationHttpParameters": {
+          "BodyParameters": [
+            {
+              "IsValueSecret": false,
+              "Key": "connb",
+              "Value": "conn-body"
+            }
+          ],
+          "HeaderParameters": [
+            {
+              "IsValueSecret": false,
+              "Key": "X-Conn-Header",
+              "Value": "conn-header"
+            }
+          ],
+          "QueryStringParameters": [
+            {
+              "IsValueSecret": false,
+              "Key": "connq",
+              "Value": "conn query"
+            }
+          ]
+        }
+      },
+      "AuthorizationType": "API_KEY",
+      "ConnectionArn": "arn:aws:events:\u003cregion\u003e:\u003caccount\u003e:connection/apiKey/\u003cuuid\u003e",
+      "ConnectionState": "AUTHORIZED",
+      "CreationTime": "\u003ctime\u003e",
+      "LastAuthorizedTime": "\u003ctime\u003e",
+      "LastModifiedTime": "\u003ctime\u003e",
+      "Name": "apiKey",
+      "SecretArn": "arn:aws:secretsmanager:\u003cregion\u003e:\u003caccount\u003e:secret:events!connection/apiKey/\u003cuuid\u003e-DJUDHD"
+    },
+    "secret": {
+      "api_key_name": "x-api-key",
+      "api_key_value": "local-api-key-value",
+      "invocation_http_parameters": {
+        "body_parameters": [
+          {
+            "is_value_secret": false,
+            "key": "connb",
+            "value": "conn-body"
+          }
+        ],
+        "header_parameters": [
+          {
+            "is_value_secret": false,
+            "key": "X-Conn-Header",
+            "value": "conn-header"
+          }
+        ],
+        "query_string_parameters": [
+          {
+            "is_value_secret": false,
+            "key": "connq",
+            "value": "conn query"
+          }
+        ]
+      }
+    },
+    "secretName": "events!connection/apiKey/\u003cuuid\u003e"
+  },
+  "basic": {
+    "describeConnection": {
+      "AuthParameters": {
+        "BasicAuthParameters": {
+          "Username": "local-user"
+        }
+      },
+      "AuthorizationType": "BASIC",
+      "ConnectionArn": "arn:aws:events:\u003cregion\u003e:\u003caccount\u003e:connection/basic/\u003cuuid\u003e",
+      "ConnectionState": "AUTHORIZED",
+      "CreationTime": "\u003ctime\u003e",
+      "LastAuthorizedTime": "\u003ctime\u003e",
+      "LastModifiedTime": "\u003ctime\u003e",
+      "Name": "basic",
+      "SecretArn": "arn:aws:secretsmanager:\u003cregion\u003e:\u003caccount\u003e:secret:events!connection/basic/\u003cuuid\u003e-ijMtfg"
+    },
+    "secret": {
+      "password": "local-password",
+      "username": "local-user"
+    },
+    "secretName": "events!connection/basic/\u003cuuid\u003e"
+  },
+  "oauth": {
+    "describeConnection": {
+      "AuthParameters": {
+        "OAuthParameters": {
+          "AuthorizationEndpoint": "https://\u003chttp-host\u003e/oauth/token",
+          "ClientParameters": {
+            "ClientID": "local-client"
+          },
+          "HttpMethod": "POST",
+          "OAuthHttpParameters": {
+            "BodyParameters": [
+              {
+                "IsValueSecret": false,
+                "Key": "scope",
+                "Value": "read write"
+              }
+            ],
+            "HeaderParameters": [
+              {
+                "IsValueSecret": false,
+                "Key": "X-OAuth-Header",
+                "Value": "oauth-header"
+              }
+            ],
+            "QueryStringParameters": [
+              {
+                "IsValueSecret": false,
+                "Key": "audience",
+                "Value": "local"
+              }
+            ]
+          }
+        }
+      },
+      "AuthorizationType": "OAUTH_CLIENT_CREDENTIALS",
+      "ConnectionArn": "arn:aws:events:\u003cregion\u003e:\u003caccount\u003e:connection/oauth/\u003cuuid\u003e",
+      "ConnectionState": "AUTHORIZED",
+      "CreationTime": "\u003ctime\u003e",
+      "LastAuthorizedTime": "\u003ctime\u003e",
+      "LastModifiedTime": "\u003ctime\u003e",
+      "Name": "oauth",
+      "SecretArn": "arn:aws:secretsmanager:\u003cregion\u003e:\u003caccount\u003e:secret:events!connection/oauth/\u003cuuid\u003e-e1RvgD"
+    },
+    "secret": {
+      "access_token": "{\"body\":\"scope=read+write\\u0026client_secret=local-client-secret\\u0026client_id=local-client\",\"headers\":{\"accept-encoding\":\"gzip,deflate\",\"content-length\":\"73\",\"content-type\":\"application/x-www-form-urlencoded\",\"host\":\"\\u003chttp-host\\u003e\",\"user-agent\":\"Apache-HttpClient/UNAVAILABLE (Java/1.8.0_514)\",\"x-oauth-header\":\"oauth-header\"},\"method\":\"POST\",\"query\":\"audience=local\"}",
+      "authorization_endpoint": "https://\u003chttp-host\u003e/oauth/token",
+      "client_id": "local-client",
+      "client_secret": "local-client-secret",
+      "expires_at_epoch": 1796905177,
+      "expires_in": 3600,
+      "http_method": "POST",
+      "oauth_http_parameters": {
+        "body_parameters": [
+          {
+            "is_value_secret": false,
+            "key": "scope",
+            "value": "read write"
+          }
+        ],
+        "header_parameters": [
+          {
+            "is_value_secret": false,
+            "key": "X-OAuth-Header",
+            "value": "oauth-header"
+          }
+        ],
+        "query_string_parameters": [
+          {
+            "is_value_secret": false,
+            "key": "audience",
+            "value": "local"
+          }
+        ]
+      }
+    },
+    "secretName": "events!connection/oauth/\u003cuuid\u003e"
+  }
+}

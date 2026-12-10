@@ -89,6 +89,7 @@ var Scenarios = []Scenario{
 	{"sdk-metadata", sdkMetadata},
 	{"apigateway-invoke", apigatewayInvoke},
 	{"ecs-sync", ecsSync},
+	{"http-invoke", httpInvoke},
 }
 
 func executionStatus(ctx context.Context, e *Env) (map[string]any, error) {
@@ -607,6 +608,8 @@ func (e *Env) normString(s string) string {
 	}
 	s = strings.ReplaceAll(s, ":"+e.Region+":", ":<region>:")
 	s = strings.ReplaceAll(s, "."+e.Region+".", ".<region>.")
+	// The HTTP Task's user agent ends in |<region>.
+	s = strings.ReplaceAll(s, "|"+e.Region, "|<region>")
 	s = uuidPattern.ReplaceAllString(s, "<uuid>")
 	s = timePattern.ReplaceAllString(s, "<time>")
 	s = httpDate.ReplaceAllString(s, "<time>")

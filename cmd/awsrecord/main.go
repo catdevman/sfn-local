@@ -5,13 +5,18 @@
 // It uses the AWS CLI's credentials and region (AWS_PROFILE, AWS_REGION, and
 // the shared config files). It creates two IAM roles, one S3 bucket, one
 // Lambda function, an ECS cluster and Fargate task definition, a REST API, a
-// DynamoDB table, an SQS queue, an SNS topic, and a few state machines, all
+// DynamoDB table, an SQS queue, an SNS topic, an HTTP echo function behind a
+// public function URL with three EventBridge connections to it, and a few
+// state machines, all
 // named sfnlocal-check-<id>-..., and deletes them when it finishes unless
 // -keep is set. ecs-sync runs three short Fargate tasks in the default VPC's
 // default subnets and security group, with public IPs to pull their image,
 // and creates ECS's service-linked role if the account has none.
 // Step Functions keeps the EventBridge rule it creates for ECS .sync,
-// StepFunctionsGetEventsForECSTaskRule. A run costs a few cents at most.
+// StepFunctionsGetEventsForECSTaskRule. http-invoke also writes
+// connections.json: each connection's DescribeConnection answer and the
+// secret EventBridge keeps for it, which hold only test values. A run costs a
+// few cents at most.
 package main
 
 import (
@@ -111,6 +116,9 @@ func run(outDir, only string, keep bool, timeout time.Duration) error {
 	if _, err := iamc.PutRolePolicy(ctx, &iam.PutRolePolicyInput{RoleName: &roleName, PolicyName: aws.String("integrations"), PolicyDocument: aws.String(integrationPolicy)}); err != nil {
 		return fmt.Errorf("put role policy: %w", err)
 	}
+	if _, err := iamc.PutRolePolicy(ctx, &iam.PutRolePolicyInput{RoleName: &roleName, PolicyName: aws.String("http"), PolicyDocument: aws.String(httpPolicy)}); err != nil {
+		return fmt.Errorf("put role policy: %w", err)
+	}
 	fmt.Println("waiting for the role to work ...")
 	if err := env.WaitForRole(ctx, 4*time.Minute); err != nil {
 		return err
@@ -136,6 +144,9 @@ func run(outDir, only string, keep bool, timeout time.Duration) error {
 		}
 		env.Function = fn
 	}
+	// connections is what the http-invoke resources recorded about each
+	// EventBridge connection, written to connections.json.
+	var connections map[string]any
 	env.Integrations = &awscheck.IntegrationEnv{}
 	env.Scrub = map[string]string{}
 	provision := []struct {
@@ -146,6 +157,12 @@ func run(outDir, only string, keep bool, timeout time.Duration) error {
 		{"ecs-sync", func() (func(), error) { return ecsResources(ctx, cfg, prefix, env.Integrations, env.Scrub) }},
 		{"apigateway-invoke", func() (func(), error) {
 			return apiResources(ctx, cfg, prefix, account, env.Function, env.Integrations, env.Scrub)
+		}},
+		{"http-invoke", func() (func(), error) {
+			var drop func()
+			var err error
+			connections, drop, err = httpResources(ctx, cfg, iamc, prefix, env.Integrations, env.Scrub)
+			return drop, err
 		}},
 	}
 	for _, p := range provision {
@@ -161,6 +178,11 @@ func run(outDir, only string, keep bool, timeout time.Duration) error {
 			return err
 		}
 	}
+	if connections != nil {
+		if err := writeDoc(env, filepath.Join(outDir, "connections.json"), connections); err != nil {
+			return err
+		}
+	}
 	failed := 0
 	for _, sc := range awscheck.Scenarios {
 		if len(want) > 0 && !want[sc.Name] {
@@ -173,23 +195,30 @@ func run(outDir, only string, keep bool, timeout time.Duration) error {
 			fmt.Println("error:", err)
 			continue
 		}
-		canon, err := awscheck.Canonical(env.Normalize(doc))
-		if err != nil {
+		if err := writeDoc(env, filepath.Join(outDir, sc.Name+".json"), doc); err != nil {
 			return err
 		}
-		text, err := json.MarshalIndent(canon, "", "  ")
-		if err != nil {
-			return err
-		}
-		path := filepath.Join(outDir, sc.Name+".json")
-		if err := os.WriteFile(path, append(text, '\n'), 0o644); err != nil {
-			return err
-		}
-		fmt.Println("wrote", path)
 	}
 	if failed > 0 {
 		return fmt.Errorf("%d scenarios failed", failed)
 	}
+	return nil
+}
+
+// writeDoc normalizes doc and writes it to path as indented JSON.
+func writeDoc(env *awscheck.Env, path string, doc any) error {
+	canon, err := awscheck.Canonical(env.Normalize(doc))
+	if err != nil {
+		return err
+	}
+	text, err := json.MarshalIndent(canon, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(path, append(text, '\n'), 0o644); err != nil {
+		return err
+	}
+	fmt.Println("wrote", path)
 	return nil
 }
 
@@ -215,7 +244,7 @@ func cleanup(ctx context.Context, env *awscheck.Env, iamc *iam.Client, s3c *s3.C
 	if _, err := s3c.DeleteBucket(ctx, &s3.DeleteBucketInput{Bucket: &env.Bucket}); err != nil {
 		fmt.Fprintln(os.Stderr, "cleanup: delete bucket:", err)
 	}
-	for _, policy := range []string{"scenarios", "integrations"} {
+	for _, policy := range []string{"scenarios", "integrations", "http"} {
 		if _, err := iamc.DeleteRolePolicy(ctx, &iam.DeleteRolePolicyInput{RoleName: &roleName, PolicyName: aws.String(policy)}); err != nil {
 			fmt.Fprintln(os.Stderr, "cleanup: delete role policy:", err)
 		}
@@ -233,9 +262,13 @@ const echoCode = `export const handler = async (event) => ({ echo: event });
 // with a role it can assume. drop deletes both, and is set as soon as there
 // is something to delete.
 func echoFunction(ctx context.Context, cfg aws.Config, iamc *iam.Client, prefix string) (string, func(), error) {
+	return nodeFunction(ctx, cfg, iamc, prefix+"lambda", prefix+"fn", echoCode)
+}
+
+// nodeFunction creates a Node.js function running code as index.mjs, with a
+// role of its own named roleName.
+func nodeFunction(ctx context.Context, cfg aws.Config, iamc *iam.Client, roleName, name, code string) (string, func(), error) {
 	lc := lambda.NewFromConfig(cfg)
-	roleName := prefix + "lambda"
-	name := prefix + "fn"
 	role, err := iamc.CreateRole(ctx, &iam.CreateRoleInput{RoleName: &roleName,
 		AssumeRolePolicyDocument: aws.String(`{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}`)})
 	if err != nil {
@@ -256,7 +289,7 @@ func echoFunction(ctx context.Context, cfg aws.Config, iamc *iam.Client, prefix 
 	zw := zip.NewWriter(&zipped)
 	w, err := zw.Create("index.mjs")
 	if err == nil {
-		_, err = w.Write([]byte(echoCode))
+		_, err = w.Write([]byte(code))
 	}
 	if err == nil {
 		err = zw.Close()
