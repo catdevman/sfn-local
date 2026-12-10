@@ -61,8 +61,8 @@
       "id": "state-choice",
       "url": "https://docs.aws.amazon.com/step-functions/latest/dg/state-choice.md",
       "why": "Choice state rules.",
-      "sha256": "c4a39a5fd3c82311e8190e7249f5da133a3bef86b6af55c96b7a9f7cbfc2d91b",
-      "bytes": 9930
+      "sha256": "feb36f944b714ca5599afbb1262db95d741d8e361ec24fb4575d92f6134e1206",
+      "bytes": 9986
     },
     {
       "id": "state-parallel",
