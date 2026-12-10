@@ -3,6 +3,7 @@ package api
 import (
 	"fmt"
 	"io"
+	"sync"
 	"time"
 
 	"github.com/catdevman/sfn-local/internal/api/gen"
@@ -25,6 +26,8 @@ type Service struct {
 	AliasRoll func() int
 	// ActivityPoll is how long GetActivityTask waits. Zero means 60 seconds.
 	ActivityPoll time.Duration
+
+	logMu sync.Mutex
 }
 
 func (s *Service) activityPoll() time.Duration {
@@ -42,9 +45,10 @@ func (s *Service) now() time.Time {
 }
 
 func (s *Service) logf(format string, args ...any) {
-	w := io.Writer(io.Discard)
-	if s != nil && s.Log != nil {
-		w = s.Log
+	if s == nil || s.Log == nil {
+		return
 	}
-	fmt.Fprintf(w, format, args...)
+	s.logMu.Lock()
+	defer s.logMu.Unlock()
+	fmt.Fprintf(s.Log, format, args...)
 }

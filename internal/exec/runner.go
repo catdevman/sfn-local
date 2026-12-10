@@ -69,6 +69,7 @@ type Runner struct {
 	Rand func(max int64) int64
 
 	mu         sync.Mutex
+	logMu      sync.Mutex
 	attempts   map[string]map[string]int
 	stateMocks map[string]*StateMock
 	scopes     map[string]*scope
@@ -289,6 +290,8 @@ func (r *Runner) log(arn, state, event, status, next string) {
 	if r.Log == nil {
 		return
 	}
+	r.logMu.Lock()
+	defer r.logMu.Unlock()
 	fmt.Fprintf(r.Log, "executionArn=%s state=%s event=%s status=%s next=%s\n", arn, state, event, status, next)
 }
 

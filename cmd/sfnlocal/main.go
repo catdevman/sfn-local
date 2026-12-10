@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -106,11 +107,12 @@ func serve(ctx context.Context, cfg Config, stdout, stderr io.Writer) int {
 	fmt.Fprintf(stdout, "Starting server on port %d with account %s, region %s, bind address %s\n",
 		port, cfg.Account, cfg.Region, cfg.BindAddress)
 	fmt.Fprintf(stdout, "Console at %s\n", consoleURL(cfg.BindAddress, port))
+	logOut := &syncWriter{w: stdout}
 	st := store.New()
 	go exec.Sweep(ctx, st)
 	runner := &exec.Runner{
 		Store:                 st,
-		Log:                   stdout,
+		Log:                   logOut,
 		WaitScale:             waitScale(cfg.WaitTimeScale),
 		Mocks:                 &mock.Repo{Path: cfg.MockConfig},
 		LambdaEndpoint:        cfg.LambdaEndpoint,
@@ -136,11 +138,11 @@ func serve(ctx context.Context, cfg Config, stdout, stderr io.Writer) int {
 				Account: cfg.Account,
 				Region:  cfg.Region,
 				Profile: cfg.Profile,
-				Log:     stdout,
+				Log:     logOut,
 			},
 			Surface: surface,
 			Profile: cfg.Profile,
-			Log:     stdout,
+			Log:     logOut,
 		},
 		ReadHeaderTimeout: 10 * time.Second,
 	}
@@ -165,4 +167,18 @@ func serve(ctx context.Context, cfg Config, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+type syncWriter struct {
+	mu sync.Mutex
+	w  io.Writer
+}
+
+func (s *syncWriter) Write(p []byte) (int, error) {
+	if s == nil || s.w == nil {
+		return len(p), nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.w.Write(p)
 }
