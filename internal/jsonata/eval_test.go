@@ -6,6 +6,7 @@ import (
 	"errors"
 	"math"
 	"regexp"
+	"sync"
 	"testing"
 )
 
@@ -141,4 +142,65 @@ func TestAssignSnapshotAndAbsentEval(t *testing.T) {
 	if err != nil || variable != float64(1) {
 		t.Fatalf("var %v %v", variable, err)
 	}
+}
+
+func TestConcurrentCachedEval(t *testing.T) {
+	if heapObjectsBytes() == 0 {
+		t.Fatal("expected non-zero heapObjectsBytes")
+	}
+	e := New()
+	ctx := context.Background()
+	const expr = `$x + a`
+	var wg sync.WaitGroup
+	for i := range 16 {
+		wg.Add(1)
+		go func(n int) {
+			defer wg.Done()
+			for j := range 20 {
+				got, err := e.Eval(ctx, expr, map[string]any{"a": float64(n)}, map[string]any{"x": float64(j)}, Limits{})
+				if err != nil {
+					t.Errorf("eval failed: %v", err)
+					return
+				}
+				if got != float64(n+j) {
+					t.Errorf("got %v want %v", got, float64(n+j))
+					return
+				}
+			}
+		}(i)
+	}
+	wg.Wait()
+}
+
+func BenchmarkEvalSequential(b *testing.B) {
+	e := New()
+	ctx := context.Background()
+	input := map[string]any{"items": []any{map[string]any{"qty": 2.0, "price": 15.0}, map[string]any{"qty": 3.0, "price": 10.0}}}
+	bindings := map[string]any{"tax": 0.1}
+	const expr = `$sum(items.(qty * price)) * (1 + $tax)`
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, err := e.Eval(ctx, expr, input, bindings, Limits{}); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkEvalParallel(b *testing.B) {
+	e := New()
+	ctx := context.Background()
+	const expr = `$sum(items.(qty * price)) * (1 + $tax)`
+	b.ReportAllocs()
+	b.ResetTimer()
+	b.RunParallel(func(pb *testing.PB) {
+		input := map[string]any{"items": []any{map[string]any{"qty": 2.0, "price": 15.0}, map[string]any{"qty": 3.0, "price": 10.0}}}
+		bindings := map[string]any{"tax": 0.1}
+		for pb.Next() {
+			if _, err := e.Eval(ctx, expr, input, bindings, Limits{}); err != nil {
+				b.Error(err)
+				return
+			}
+		}
+	})
 }

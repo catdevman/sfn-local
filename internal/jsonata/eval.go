@@ -24,9 +24,10 @@ import (
 	"hash"
 	"io"
 	"math"
-	"runtime"
+	"runtime/metrics"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -74,10 +75,38 @@ type Expr interface {
 }
 
 // New returns the process-wide evaluator. The custom-function environment is
-// built once and shared. Each call compiles its own expression.
+// built once and shared. Compiled expressions are cached and reused safely
+// across goroutines.
 func New() Expr { return builtin{} }
 
 type builtin struct{}
+
+const maxCompileCache = 1024
+
+var (
+	compileMu    sync.RWMutex
+	compileCache = map[string]*gnata.Expression{}
+)
+
+func compileCached(expression string) (*gnata.Expression, error) {
+	compileMu.RLock()
+	expr, ok := compileCache[expression]
+	compileMu.RUnlock()
+	if ok {
+		return expr, nil
+	}
+	expr, err := gnata.Compile(expression)
+	if err != nil {
+		return nil, err
+	}
+	compileMu.Lock()
+	if len(compileCache) >= maxCompileCache {
+		clear(compileCache)
+	}
+	compileCache[expression] = expr
+	compileMu.Unlock()
+	return expr, nil
+}
 
 var sfEnv = gnata.NewCustomEnvironment(map[string]gnata.CustomFunc{
 	"eval":      evalDisabled,
@@ -101,7 +130,7 @@ func (builtin) Eval(ctx context.Context, expression string, input any, bindings 
 	if mem == 0 {
 		mem = DefaultMemory
 	}
-	expr, err := gnata.Compile(expression)
+	expr, err := compileCached(expression)
 	if err != nil {
 		return nil, &EvalError{Cause: err.Error()}
 	}
@@ -175,13 +204,22 @@ func prepareBindings(bindings map[string]any) (map[string]any, error) {
 	return out, nil
 }
 
+// heapObjectsBytes reads live heap object bytes via runtime/metrics without
+// triggering a stop-the-world pause (unlike runtime.ReadMemStats).
+func heapObjectsBytes() uint64 {
+	samples := [1]metrics.Sample{{Name: "/memory/classes/heap/objects:bytes"}}
+	metrics.Read(samples[:])
+	if samples[0].Value.Kind() == metrics.KindUint64 {
+		return samples[0].Value.Uint64()
+	}
+	return 0
+}
+
 // watchMemory cancels the evaluation when the process heap grows by limit
 // bytes after the call starts. The measurement is process-wide and sampled,
 // so a busy neighbor can trip it and a short spike can be missed.
 func watchMemory(done <-chan struct{}, cancel context.CancelFunc, tripped *atomic.Bool, limit uint64) {
-	var base runtime.MemStats
-	runtime.ReadMemStats(&base)
-	start := base.Alloc
+	start := heapObjectsBytes()
 	tick := time.NewTicker(20 * time.Millisecond)
 	defer tick.Stop()
 	for {
@@ -189,9 +227,8 @@ func watchMemory(done <-chan struct{}, cancel context.CancelFunc, tripped *atomi
 		case <-done:
 			return
 		case <-tick.C:
-			var now runtime.MemStats
-			runtime.ReadMemStats(&now)
-			if now.Alloc > start && now.Alloc-start > limit {
+			now := heapObjectsBytes()
+			if now > start && now-start > limit {
 				tripped.Store(true)
 				cancel()
 				return
@@ -220,28 +257,58 @@ func normalize(v any) (any, error) {
 }
 
 // finite writes Infinity, -Infinity, and NaN as strings, as AWS does, since
-// JSON has no such numbers.
+// JSON has no such numbers. It copies on write so caller-owned maps and slices
+// are never mutated concurrently.
 func finite(v any) any {
+	out, _ := finiteWalk(v)
+	return out
+}
+
+func finiteWalk(v any) (any, bool) {
 	switch n := v.(type) {
 	case float64:
 		switch {
 		case math.IsInf(n, 1):
-			return "Infinity"
+			return "Infinity", true
 		case math.IsInf(n, -1):
-			return "-Infinity"
+			return "-Infinity", true
 		case math.IsNaN(n):
-			return "NaN"
+			return "NaN", true
 		}
 	case map[string]any:
+		var out map[string]any
 		for k, child := range n {
-			n[k] = finite(child)
+			next, changed := finiteWalk(child)
+			if changed && out == nil {
+				out = make(map[string]any, len(n))
+				for k2, v2 := range n {
+					out[k2] = v2
+				}
+			}
+			if out != nil {
+				out[k] = next
+			}
+		}
+		if out != nil {
+			return out, true
 		}
 	case []any:
+		var out []any
 		for i, child := range n {
-			n[i] = finite(child)
+			next, changed := finiteWalk(child)
+			if changed && out == nil {
+				out = make([]any, len(n))
+				copy(out, n)
+			}
+			if out != nil {
+				out[i] = next
+			}
+		}
+		if out != nil {
+			return out, true
 		}
 	}
-	return v
+	return v, false
 }
 
 // wording rewrites an evaluator error in the words jsonata-js, which AWS
