@@ -33,7 +33,7 @@ func op[I, O, Opt any](f func(context.Context, *I, ...func(*Opt)) (*O, error)) h
 		if err != nil {
 			return "", err
 		}
-		return encode(out, nil)
+		return encode(ctx, out, nil)
 	}
 }
 
@@ -281,8 +281,10 @@ func Plain(v any) (any, error) {
 // encode writes an SDK output struct as compact JSON. ResultMetadata, nil
 // members, and unset enums are left out. A *string that is set to "" stays.
 // extra sets top-level members, such as a body the struct holds as a stream.
-func encode(out any, extra map[string]any) (string, error) {
-	val, err := plain(reflect.ValueOf(out))
+// On a context from asIntegration, it writes as an optimized integration
+// does: see encoding.
+func encode(ctx context.Context, out any, extra map[string]any) (string, error) {
+	val, err := encoding{integration: ctx.Value(integrationKey{}) != nil}.plain(reflect.ValueOf(out))
 	if err != nil {
 		return "", err
 	}
@@ -300,10 +302,34 @@ func encode(out any, extra map[string]any) (string, error) {
 	return string(text), nil
 }
 
+type integrationKey struct{}
+
+// integrationOmits names, by struct type, the members the Go SDK has that
+// recorded optimized integration results never carry, set or not. A service
+// file registers its own.
+var integrationOmits = map[reflect.Type]map[string]bool{}
+
+// asIntegration returns a context whose results encode as an optimized
+// integration's result does.
+func asIntegration(ctx context.Context) context.Context {
+	return context.WithValue(ctx, integrationKey{}, true)
+}
+
+// encoding says how plain writes a value. By default it writes as an
+// aws-sdk task result: a timestamp is RFC 3339 text and a nil list is left
+// out. With integration, as the optimized integrations' results and .sync
+// polls were recorded, a timestamp is epoch milliseconds, a nil list is [],
+// and integrationOmits members are left out.
+type encoding struct{ integration bool }
+
 // plain converts an SDK value to maps, slices, and scalars. It returns nil for
 // a member to leave out. A struct also leaves out an enum (a non-pointer
 // string) that is unset.
 func plain(v reflect.Value) (any, error) {
+	return encoding{}.plain(v)
+}
+
+func (e encoding) plain(v reflect.Value) (any, error) {
 	if !v.IsValid() {
 		return nil, nil
 	}
@@ -312,6 +338,15 @@ func plain(v reflect.Value) (any, error) {
 			return nil, nil
 		}
 		return u.encode(v.Elem())
+	}
+	if e.integration && v.Kind() == reflect.Pointer && v.Type().Elem() == timeType {
+		if v.IsNil() {
+			return nil, nil
+		}
+		v = v.Elem()
+	}
+	if e.integration && v.Type() == timeType {
+		return v.Interface().(time.Time).UnixMilli(), nil
 	}
 	if v.Type().Implements(marshalerType) && !(v.Kind() == reflect.Pointer && v.IsNil()) {
 		raw, err := v.Interface().(json.Marshaler).MarshalJSON()
@@ -329,20 +364,20 @@ func plain(v reflect.Value) (any, error) {
 		if v.IsNil() {
 			return nil, nil
 		}
-		return plain(v.Elem())
+		return e.plain(v.Elem())
 	case reflect.Struct:
 		obj := map[string]any{}
 		t := v.Type()
 		for i := 0; i < t.NumField(); i++ {
 			f := t.Field(i)
-			if !f.IsExported() || f.Name == "ResultMetadata" {
+			if !f.IsExported() || f.Name == "ResultMetadata" || e.integration && integrationOmits[t][f.Name] {
 				continue
 			}
 			fv := v.Field(i)
 			if fv.Kind() == reflect.String && fv.Len() == 0 {
 				continue
 			}
-			child, err := plain(fv)
+			child, err := e.plain(fv)
 			if err != nil {
 				return nil, err
 			}
@@ -353,6 +388,9 @@ func plain(v reflect.Value) (any, error) {
 		return obj, nil
 	case reflect.Slice:
 		if v.IsNil() {
+			if e.integration && v.Type().Elem().Kind() != reflect.Uint8 {
+				return []any{}, nil
+			}
 			return nil, nil
 		}
 		if v.Type().Elem().Kind() == reflect.Uint8 {
@@ -362,7 +400,7 @@ func plain(v reflect.Value) (any, error) {
 	case reflect.Array:
 		arr := make([]any, v.Len())
 		for i := range arr {
-			item, err := plain(v.Index(i))
+			item, err := e.plain(v.Index(i))
 			if err != nil {
 				return nil, err
 			}
@@ -376,7 +414,7 @@ func plain(v reflect.Value) (any, error) {
 		obj := map[string]any{}
 		iter := v.MapRange()
 		for iter.Next() {
-			item, err := plain(iter.Value())
+			item, err := e.plain(iter.Value())
 			if err != nil {
 				return nil, err
 			}

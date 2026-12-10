@@ -65,7 +65,8 @@ func (c *Caller) IntegrationHint(resource string) string {
 }
 
 // CallIntegration runs an optimized integration. Errors are named as Call
-// names them, with the integration's prefix.
+// names them, with the integration's prefix. Results encode as recorded from
+// AWS: see encoding.
 func (c *Caller) CallIntegration(ctx context.Context, resource string, params []byte) (string, error) {
 	in, ok := integrations[resource]
 	if !ok {
@@ -86,6 +87,7 @@ func (c *Caller) CallIntegration(ctx context.Context, resource string, params []
 		}
 		params = text
 	}
+	ctx = asIntegration(ctx)
 	var reply *httpReply
 	if in.metadata {
 		ctx, reply = withReply(ctx)
@@ -108,6 +110,7 @@ func (c *Caller) CallIntegrationAction(ctx context.Context, resource, action str
 	if !ok {
 		return "", fmt.Errorf("unsupported resource: %s", resource)
 	}
+	ctx = asIntegration(ctx)
 	out, err := c.call(ctx, in.id, action, in.prefix, IntegrationFallback(resource), params)
 	if err != nil {
 		return "", in.errorShape(err)

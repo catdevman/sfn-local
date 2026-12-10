@@ -73,7 +73,7 @@ func lambdaInvoke(c *lambda.Client) handler {
 		}
 		payload := string(out.Payload)
 		out.Payload = nil
-		return encode(out, map[string]any{"Payload": payload})
+		return encode(ctx, out, map[string]any{"Payload": payload})
 	}
 }
 

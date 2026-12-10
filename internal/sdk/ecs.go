@@ -42,6 +42,11 @@ var ecsService = service{
 	},
 }
 
+// The optimized ecs:runTask results do not have Container.NeuronDeviceIds.
+func init() {
+	integrationOmits[reflect.TypeFor[types.Container]()] = map[string]bool{"NeuronDeviceIds": true}
+}
+
 // SharingStrategy is a union with one member, {"NvidiaMps":{...}}.
 func init() {
 	unions[reflect.TypeFor[types.SharingStrategy]()] = union{

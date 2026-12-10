@@ -84,7 +84,7 @@ func s3GetObject(c *s3.Client) handler {
 		if out.Metadata == nil {
 			extra["Metadata"] = map[string]any{}
 		}
-		return encode(out, extra)
+		return encode(ctx, out, extra)
 	}
 }
 
@@ -104,7 +104,7 @@ func s3HeadObject(c *s3.Client) handler {
 		if out.Metadata == nil {
 			extra = map[string]any{"Metadata": map[string]any{}}
 		}
-		return encode(out, extra)
+		return encode(ctx, out, extra)
 	}
 }
 
@@ -127,6 +127,6 @@ func s3PutObject(c *s3.Client) handler {
 		if err != nil {
 			return "", err
 		}
-		return encode(out, nil)
+		return encode(ctx, out, nil)
 	}
 }
