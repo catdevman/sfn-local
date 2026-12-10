@@ -195,6 +195,10 @@ func Terminal(status string) bool { return status != "" && status != ExecRunning
 
 // Store is the process-wide table set. One mutex guards every map.
 type Store struct {
+	// OnDrop, when set, is called with each execution ARN removed by Drop or
+	// Sweep, after the store lock is released.
+	OnDrop func(arn string)
+
 	mu               sync.Mutex
 	machines         map[string]*Machine
 	machineBy        map[string]string

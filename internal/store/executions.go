@@ -106,6 +106,23 @@ func (s *Store) Cancel(arn string) {
 	}
 }
 
+// CancelAll requests every running worker to stop and returns their done
+// channels so graceful shutdown can wait for them to exit.
+func (s *Store) CancelAll() []<-chan struct{} {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var done []<-chan struct{}
+	for _, rec := range s.execs {
+		if rec.cancel != nil {
+			rec.cancel()
+		}
+		if rec.Status == ExecRunning && rec.done != nil {
+			done = append(done, rec.done)
+		}
+	}
+	return done
+}
+
 // Append adds a non-terminal or terminal event. A non-terminal event is
 // refused when 24999 events already exist.
 //
@@ -264,9 +281,14 @@ func (s *Store) Complete(arn, status string, when time.Time, ev HistoryEvent, ou
 // Drop removes an execution and its history.
 func (s *Store) Drop(arn string) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
+	_, existed := s.execs[arn]
 	s.dropTokensLocked(arn)
 	delete(s.execs, arn)
+	onDrop := s.OnDrop
+	s.mu.Unlock()
+	if existed && onDrop != nil {
+		onDrop(arn)
+	}
 }
 
 // Running reports whether the execution exists and is RUNNING.
@@ -282,7 +304,7 @@ func (s *Store) Running(arn string) bool {
 // scan, so an in-flight express execution does not keep the machine.
 func (s *Store) Sweep() {
 	s.mu.Lock()
-	defer s.mu.Unlock()
+	var dropped []string
 	for arn, m := range s.machines {
 		if m.Status != StatusDeleting {
 			continue
@@ -294,6 +316,7 @@ func (s *Store) Sweep() {
 			if rec.Status != ExecRunning {
 				s.dropTokensLocked(exARN)
 				delete(s.execs, exARN)
+				dropped = append(dropped, exARN)
 			}
 		}
 		alive := false
@@ -308,6 +331,13 @@ func (s *Store) Sweep() {
 			delete(s.machines, arn)
 			delete(s.machineBy, m.Name)
 			delete(s.tags, arn)
+		}
+	}
+	onDrop := s.OnDrop
+	s.mu.Unlock()
+	if onDrop != nil {
+		for _, exARN := range dropped {
+			onDrop(exARN)
 		}
 	}
 }

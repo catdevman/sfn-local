@@ -76,6 +76,16 @@ type Runner struct {
 	testSeq    uint64
 }
 
+// Forget drops per-execution state (variable scopes and mock attempt counters)
+// once an execution is removed from the store.
+func (r *Runner) Forget(arn string) {
+	if r == nil {
+		return
+	}
+	r.dropScope(arn)
+	r.clearAttempts(arn)
+}
+
 // Start runs the execution on a new goroutine. The handle is finished when
 // Run returns, including after a panic.
 func (r *Runner) Start(handle *store.RunHandle, arn string) {
@@ -99,9 +109,8 @@ func (r *Runner) Run(ctx context.Context, arn string) {
 	ctx = withStop(ctx)
 	defer func() {
 		ex, ok := r.Store.Execution(arn)
-		if !ok || ex.Status == store.ExecSucceeded {
-			r.dropScope(arn)
-			r.clearAttempts(arn)
+		if !ok || ex.Status == store.ExecSucceeded || ex.Express {
+			r.Forget(arn)
 		}
 	}()
 	ex, ok := r.Store.Execution(arn)

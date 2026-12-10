@@ -109,7 +109,6 @@ func serve(ctx context.Context, cfg Config, stdout, stderr io.Writer) int {
 	fmt.Fprintf(stdout, "Console at %s\n", consoleURL(cfg.BindAddress, port))
 	logOut := &syncWriter{w: stdout}
 	st := store.New()
-	go exec.Sweep(ctx, st)
 	runner := &exec.Runner{
 		Store:                 st,
 		Log:                   logOut,
@@ -130,6 +129,8 @@ func serve(ctx context.Context, cfg Config, stdout, stderr io.Writer) int {
 			Endpoints:         cfg.SDKEndpoints,
 		}),
 	}
+	st.OnDrop = runner.Forget
+	go exec.Sweep(ctx, st)
 	srv := &http.Server{
 		Handler: &api.Server{
 			Handlers: &api.Service{
@@ -159,6 +160,12 @@ func serve(ctx context.Context, cfg Config, stdout, stderr io.Writer) int {
 		shutdown, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 		_ = srv.Shutdown(shutdown)
+		for _, done := range st.CancelAll() {
+			select {
+			case <-done:
+			case <-shutdown.Done():
+			}
+		}
 		err = <-errCh
 	case err = <-errCh:
 	}
