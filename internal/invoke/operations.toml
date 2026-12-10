@@ -5,7 +5,7 @@
 # athena: 26 of 75 operations run.
 # dynamodb: 23 of 62 operations run.
 # ecs: 17 of 88 operations run.
-# eventbridge: 14 of 57 operations run.
+# eventbridge: 15 of 57 operations run.
 # lambda: 30 of 88 operations run.
 # s3: 25 of 112 operations run.
 # secretsmanager: 23 of 23 operations run.
@@ -1248,7 +1248,7 @@ status = "unsupported"
 [[operation]]
 service = "eventbridge"
 action = "describeConnection"
-status = "unsupported"
+status = "implemented"
 
 [[operation]]
 service = "eventbridge"
