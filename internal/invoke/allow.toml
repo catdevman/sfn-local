@@ -101,6 +101,10 @@ name = "AWS Lambda MicroVMs"
 status = "unsupported"
 
 [[service]]
+name = "AWS Lambda Web"
+status = "unsupported"
+
+[[service]]
 name = "AWS Mainframe Modernization Application Testing"
 status = "unsupported"
 
