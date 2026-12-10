@@ -295,7 +295,8 @@ These stay deferred for the life of this plan.
 - [x] Runtime error causes for JSONPath and JSONata, with `EvaluationFailed`; task tokens, activities, and `StartSyncExecution`; a concurrent inline Map; and a redrive of a Pass, Choice, and Wait, recorded and matched.
 - [x] `sdk-metadata`, `apigateway-invoke`, and `ecs-sync` scenarios, with their resources in `cmd/awsrecord` and replay fakes.
 - [x] Record API Gateway, and the SDK metadata and Java v1 error causes of DynamoDB, SQS, SNS, and EventBridge. Fixed from the recordings: `putEvents` has no SDK metadata, API Gateway sends every `RequestBody` as JSON with no default `Content-Type`, and a failed start is `TaskFailed`, never `TaskSubmitFailed`. `runTask.sync` adds `StartedBy`.
-- [ ] Record ECS `.sync`: the `.sync` result, the exit-3 failure cause, and the task's members. Athena is not recorded either.
+- [x] Record ECS `.sync`: the `.sync` result, the exit-3 failure cause, and the task's members. Fixed from the recording: optimized integration results write timestamps as epoch milliseconds and missing lists as `[]`, and leave out `NeuronDeviceIds`.
+- [ ] Record Athena.
 
 ## Phase D — Distributed Map
 

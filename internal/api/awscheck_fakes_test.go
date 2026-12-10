@@ -53,10 +53,11 @@ type recordingServices struct {
 }
 
 type fakeTask struct {
-	id        string
-	exit      int
-	describes int
-	created   time.Time
+	id, startedBy string
+	command       []string
+	exit          int
+	describes     int
+	created       time.Time
 }
 
 func newRecordingServices() *recordingServices {
@@ -139,6 +140,7 @@ func (f *recordingServices) ecs(w http.ResponseWriter, op string, body []byte) {
 	var in struct {
 		Cluster   string
 		Tasks     []string
+		StartedBy string
 		Overrides struct {
 			ContainerOverrides []struct{ Command []string }
 		}
@@ -152,8 +154,9 @@ func (f *recordingServices) ecs(w http.ResponseWriter, op string, body []byte) {
 	var tasks []any
 	switch op {
 	case "RunTask":
-		t := &fakeTask{id: strings.ReplaceAll(fakeUUID(), "-", ""), created: time.Now()}
+		t := &fakeTask{id: strings.ReplaceAll(fakeUUID(), "-", ""), startedBy: in.StartedBy, created: time.Now()}
 		for _, o := range in.Overrides.ContainerOverrides {
+			t.command = o.Command
 			if strings.Contains(strings.Join(o.Command, " "), "exit 3") {
 				t.exit = 3
 			}
@@ -180,20 +183,26 @@ func (f *recordingServices) ecs(w http.ResponseWriter, op string, body []byte) {
 	json.NewEncoder(w).Encode(map[string]any{"tasks": tasks, "failures": []any{}})
 }
 
-// describe is the task as ECS describes a Fargate task in awsvpc mode.
+// describe is the task as ECS describes a Fargate task in awsvpc mode, as
+// RunTask answers it while PROVISIONING and as DescribeTasks answers after.
 func (t *fakeTask) describe(status string) map[string]any {
 	const account, region = "123456789012", "us-east-1"
 	cluster := "arn:aws:ecs:" + region + ":" + account + ":cluster/" + localIntegrations.ECSCluster
 	taskARN := "arn:aws:ecs:" + region + ":" + account + ":task/" + localIntegrations.ECSCluster + "/" + t.id
-	at := float64(t.created.Unix())
+	at := float64(t.created.UnixMilli()) / 1000
+	override := map[string]any{"name": "app"}
+	if t.command != nil {
+		override["command"] = t.command
+	}
 	container := map[string]any{
 		"containerArn": "arn:aws:ecs:" + region + ":" + account + ":container/" + localIntegrations.ECSCluster + "/" + t.id + "/" + fakeUUID(),
 		"taskArn":      taskARN, "name": "app", "image": "public.ecr.aws/docker/library/busybox:stable",
 		"lastStatus": status, "networkInterfaces": []any{}, "cpu": "0",
 	}
+	attachment := map[string]any{"id": fakeUUID(), "type": "ElasticNetworkInterface", "status": "PRECREATED",
+		"details": []any{map[string]any{"name": "subnetId", "value": localIntegrations.ECSSubnets[0]}}}
 	task := map[string]any{
-		"attachments": []any{map[string]any{"id": fakeUUID(), "type": "ElasticNetworkInterface", "status": "PRECREATED",
-			"details": []any{map[string]any{"name": "subnetId", "value": localIntegrations.ECSSubnets[0]}}}},
+		"attachments":          []any{attachment},
 		"attributes":           []any{map[string]any{"name": "ecs.cpu-architecture", "value": "x86_64"}},
 		"availabilityZone":     region + "a",
 		"clusterArn":           cluster,
@@ -202,27 +211,57 @@ func (t *fakeTask) describe(status string) map[string]any {
 		"createdAt":            at,
 		"desiredStatus":        "RUNNING",
 		"enableExecuteCommand": false,
+		"ephemeralStorage":     map[string]any{"sizeInGiB": 20},
 		"group":                "family:" + localIntegrations.ECSTaskDefinition,
 		"lastStatus":           status,
 		"launchType":           "FARGATE",
 		"memory":               "512",
-		"overrides":            map[string]any{"containerOverrides": []any{map[string]any{"name": "app"}}, "inferenceAcceleratorOverrides": []any{}},
+		"overrides":            map[string]any{"containerOverrides": []any{override}, "inferenceAcceleratorOverrides": []any{}},
 		"platformVersion":      "1.4.0",
-		"platformFamily":       "Linux",
 		"tags":                 []any{},
 		"taskArn":              taskARN,
 		"taskDefinitionArn":    "arn:aws:ecs:" + region + ":" + account + ":task-definition/" + localIntegrations.ECSTaskDefinition + ":1",
 		"version":              1,
-		"ephemeralStorage":     map[string]any{"sizeInGiB": 20},
 	}
+	if t.startedBy != "" {
+		task["startedBy"] = t.startedBy
+	}
+	if status == "PROVISIONING" {
+		// Only RunTask's answer has these, and its container is PENDING.
+		container["lastStatus"] = "PENDING"
+		task["fargateEphemeralStorage"] = map[string]any{"sizeInGiB": 20}
+		task["platformFamily"] = "Linux"
+		return task
+	}
+	attachment["type"] = "eni"
+	attachment["status"] = "ATTACHED"
+	attachment["details"] = []any{
+		map[string]any{"name": "subnetId", "value": localIntegrations.ECSSubnets[0]},
+		map[string]any{"name": "networkInterfaceId", "value": "eni-0123456789abcdef0"},
+		map[string]any{"name": "macAddress", "value": "0a:1b:2c:3d:4e:5f"},
+		map[string]any{"name": "privateDnsName", "value": "ip-172-31-0-10.ec2.internal"},
+		map[string]any{"name": "privateIPv4Address", "value": "172.31.0.10"},
+	}
+	container["networkInterfaces"] = []any{map[string]any{"attachmentId": attachment["id"], "privateIpv4Address": "172.31.0.10"}}
+	container["imageDigest"] = "sha256:" + strings.Repeat("ab", 32)
+	container["runtimeId"] = t.id + "-1234567890"
+	task["connectivity"] = "CONNECTED"
+	task["connectivityAt"] = at
+	task["pullStartedAt"] = at
+	task["pullStoppedAt"] = at
+	task["startedAt"] = at
+	task["version"] = 3
 	if status == "STOPPED" {
+		attachment["status"] = "DELETED"
 		container["exitCode"] = t.exit
+		container["lastStatus"] = "STOPPED"
 		task["desiredStatus"] = "STOPPED"
 		task["stopCode"] = "EssentialContainerExited"
 		task["stoppedReason"] = "Essential container in task exited"
 		task["stoppedAt"] = at
 		task["stoppingAt"] = at
 		task["executionStoppedAt"] = at
+		task["version"] = 5
 	}
 	return task
 }
