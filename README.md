@@ -17,6 +17,7 @@ sfn-local is a local AWS Step Functions server written in Go, shipped as the `sf
 - `RedriveExecution`, `TestState`, `ValidateStateMachineDefinition`, state machine versions, and aliases
 - Activities and `.waitForTaskToken` callbacks
 - Optimized integrations for Lambda, SQS, SNS, DynamoDB, EventBridge, ECS (`runTask.sync`), API Gateway, Athena (`startQueryExecution.sync`), and nested Step Functions (`.sync`, `.sync:2`)
+- HTTP Tasks (`arn:aws:states:::http:invoke`) that call any HTTP API, with API key, basic, and OAuth client-credentials connections
 - `aws-sdk:` tasks through the AWS SDK for Go v2, for S3, DynamoDB, SQS, SNS, EventBridge, ECS, Athena, Lambda, Secrets Manager, SSM, and Step Functions
 - `MockConfigFile.json` test cases that work the same way as in Step Functions Local and LocalStack
 - A web dashboard of state machines, executions, and history
@@ -32,6 +33,7 @@ sfn-local is a local AWS Step Functions server written in Go, shipped as the `sf
   - [The dashboard](#the-dashboard)
   - [Mocked test cases](#mocked-test-cases)
   - [Calling other services](#calling-other-services)
+  - [HTTP Tasks](#http-tasks)
   - [Using the AWS Emulator](#using-the-aws-emulator)
 - [Configuration](#configuration)
 - [Error profiles](#error-profiles)
@@ -159,6 +161,45 @@ sfnlocal --bind-address 127.0.0.1 --dynamodb-endpoint http://127.0.0.1:8000
 
 Outbound calls read the standard AWS SDK variables, such as `AWS_PROFILE`, `AWS_ACCESS_KEY_ID`, `AWS_CONFIG_FILE`, and `AWS_CA_BUNDLE`.
 
+### HTTP Tasks
+
+An HTTP Task calls its `ApiEndpoint` directly, adding the credentials of the EventBridge connection named in `Authentication.ConnectionArn`. List your connections in `ConnectionsFile.json` in the working directory, or point `SFN_CONNECTIONS_CONFIG` at another file. Each one is keyed by its ARN or its name, in the same shape as EventBridge `CreateConnection` and CloudFormation's `AWS::Events::Connection`:
+
+```json
+{
+  "Connections": {
+    "payments": {
+      "AuthorizationType": "API_KEY",
+      "AuthParameters": {
+        "ApiKeyAuthParameters": { "ApiKeyName": "Authorization", "ApiKeyValue": "Bearer sk_test_local" },
+        "InvocationHttpParameters": {
+          "HeaderParameters": [{ "Key": "X-Env", "Value": "local" }]
+        }
+      }
+    }
+  }
+}
+```
+
+```json
+"Charge": {
+  "Type": "Task",
+  "Resource": "arn:aws:states:::http:invoke",
+  "Parameters": {
+    "ApiEndpoint": "http://127.0.0.1:9000/charges",
+    "Method": "POST",
+    "Authentication": { "ConnectionArn": "arn:aws:events:us-east-1:123456789012:connection/payments/0f1e2d3c-0000-0000-0000-000000000000" },
+    "RequestBody": { "amount": 1200 }
+  },
+  "End": true
+}
+```
+
+`BASIC` and `OAUTH_CLIENT_CREDENTIALS` connections work too. For OAuth, the server requests the token from `AuthorizationEndpoint` and reuses it until shortly before it expires. If a connection isn't in the file and the EventBridge and Secrets Manager endpoints are set, as with LocalStack, the server reads the connection and its secret from there instead. Unlike AWS, `http://` endpoints work, so you can call servers on your machine.
+
+> [!WARNING]
+> An HTTP Task can call any host the server can reach, and sends the connection's credentials there. It only runs through a connection you configured, but anyone who can reach the port can use those connections.
+
 ### Using the AWS Emulator
 
 The Getting Started exports from the [AWS Emulator](https://github.com/aws/aws-emulator) work as written. Also set `API_GATEWAY_ENDPOINT` to the same URL as `AWS_ENDPOINT_URL`.
@@ -176,6 +217,7 @@ A flag overrides its environment variable. Each flag has a camelCase short form,
 | `--compat` | `SFN_COMPAT` | `smithy` | Error profile: `smithy` or `sfn-local` |
 | `--wait-time-scale` | `WAIT_TIME_SCALE` | unset | Multiplies Wait state durations. `0` skips them, `0.5` halves them |
 | | `SFN_MOCK_CONFIG` | `./MockConfigFile.json` | Mock file |
+| `--connections-config` | `SFN_CONNECTIONS_CONFIG` | `./ConnectionsFile.json` | Connections for HTTP Tasks |
 | `--aws-endpoint-url` | `AWS_ENDPOINT_URL` | empty | Endpoint for `aws-sdk:` tasks. The DynamoDB, SQS, SNS, EventBridge, and ECS integrations use it when their own endpoint is not set. `AWS_ENDPOINT_URL_<SERVICE>` overrides it for one service |
 | `--lambda-endpoint` | `LAMBDA_ENDPOINT` | empty | Lambda |
 | `--dynamodb-endpoint` | `DYNAMODB_ENDPOINT` | empty | DynamoDB |

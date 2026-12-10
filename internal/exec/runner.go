@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/catdevman/sfn-local/internal/asl"
+	"github.com/catdevman/sfn-local/internal/connection"
 	"github.com/catdevman/sfn-local/internal/mock"
 	"github.com/catdevman/sfn-local/internal/sdk"
 	"github.com/catdevman/sfn-local/internal/store"
@@ -48,8 +49,11 @@ type Runner struct {
 	// APIGatewayEndpoint is API_GATEWAY_ENDPOINT. It gates apigateway:invoke,
 	// which sends each request there instead of to ApiEndpoint.
 	APIGatewayEndpoint string
-	// HTTPClient carries Lambda, nested Step Functions, and API Gateway
-	// calls. Nil is http.DefaultClient.
+	// Connections resolves the EventBridge connections http:invoke names.
+	// Nil resolves none.
+	Connections *connection.Resolver
+	// HTTPClient carries Lambda, nested Step Functions, API Gateway, and
+	// http:invoke calls. Nil is http.DefaultClient.
 	HTTPClient *http.Client
 	// JarContext leaves RedriveCount and RedriveTime off the JSONPath context
 	// object, as amazon/aws-stepfunctions-local does (--compat=sfn-local).

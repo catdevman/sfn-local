@@ -297,6 +297,7 @@ These stay deferred for the life of this plan.
 - [x] Record API Gateway, and the SDK metadata and Java v1 error causes of DynamoDB, SQS, SNS, and EventBridge. Fixed from the recordings: `putEvents` has no SDK metadata, API Gateway sends every `RequestBody` as JSON with no default `Content-Type`, and a failed start is `TaskFailed`, never `TaskSubmitFailed`. `runTask.sync` adds `StartedBy`.
 - [x] Record ECS `.sync`: the `.sync` result, the exit-3 failure cause, and the task's members. Fixed from the recording: optimized integration results write timestamps as epoch milliseconds and missing lists as `[]`, and leave out `NeuronDeviceIds`.
 - [ ] Record Athena.
+- [x] HTTP Task `http:invoke` through EventBridge connections, from a connections file or from EventBridge and Secrets Manager, with OAuth client-credentials tokens. The `http-invoke` scenario and `connections.json` record the request Step Functions sends, the result and error names, and each connection's secret. Every difference is fixed, except two kept on purpose: query parameters and form fields are sorted by key, and `http://` endpoints are allowed.
 
 ## Phase D — Distributed Map
 

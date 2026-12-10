@@ -18,6 +18,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/sfn"
 
 	"github.com/catdevman/sfn-local/internal/awscheck"
+	"github.com/catdevman/sfn-local/internal/connection"
 	"github.com/catdevman/sfn-local/internal/sdk"
 )
 
@@ -96,6 +97,7 @@ func localEnv(t *testing.T) *awscheck.Env {
 	s.Runner.LambdaEndpoint = missing.URL
 	s.Runner.APIGatewayEndpoint = gateway.URL
 	s.Runner.SyncPoll = 5 * time.Millisecond
+	integrations, scrub := httpConnections(t, s)
 	creds := credentials.NewStaticCredentialsProvider("local", "local", "")
 	return &awscheck.Env{
 		SFN: sfn.New(sfn.Options{Region: "us-east-1", Credentials: creds, BaseEndpoint: aws.String(api.URL), HTTPClient: unprefixed{}}),
@@ -103,9 +105,43 @@ func localEnv(t *testing.T) *awscheck.Env {
 			RequestChecksumCalculation: aws.RequestChecksumCalculationWhenRequired}),
 		Account: "123456789012", Region: "us-east-1", RoleARN: roleARN,
 		Bucket: "sfnlocal-check-local-123456789012", Prefix: checkPrefix,
-		Integrations: localIntegrations, Scrub: localScrub,
+		Integrations: integrations, Scrub: scrub,
 		Poll: 5 * time.Millisecond, Timeout: 10 * time.Second, Function: echoFunction,
 	}
+}
+
+// httpConnections serves httpEcho over HTTPS, as the recorder's function URL
+// is, writes the http-invoke connections to a connections file, and returns
+// the integrations and scrub map that name them. The runner's HTTP client
+// trusts the echo server's certificate.
+func httpConnections(t *testing.T, s *Service) (*awscheck.IntegrationEnv, map[string]string) {
+	echo := httptest.NewTLSServer(http.HandlerFunc(httpEcho))
+	t.Cleanup(echo.Close)
+	s.Runner.HTTPClient = echo.Client()
+	in := *localIntegrations
+	in.HTTPEndpoint = echo.URL + "/"
+	arn := func(kind string) string {
+		return "arn:aws:events:us-east-1:123456789012:connection/" + checkPrefix + kind + "/4d3c2b1a-0f9e-4d8c-8b7a-6f5e4d3c2b1a"
+	}
+	in.APIKeyConnection, in.BasicConnection, in.OAuthConnection = arn("apiKey"), arn("basic"), arn("oauth")
+	file := map[string]awscheck.Connection{}
+	for kind, spec := range awscheck.Connections(in.HTTPEndpoint) {
+		file[arn(kind)] = spec
+	}
+	text, err := json.Marshal(map[string]any{"Connections": file})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "connections.json")
+	if err := os.WriteFile(path, text, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.Runner.Connections = &connection.Resolver{Path: path, SDK: s.Runner.SDK, HTTPClient: echo.Client()}
+	scrub := map[string]string{strings.TrimPrefix(echo.URL, "https://"): "<http-host>"}
+	for k, v := range localScrub {
+		scrub[k] = v
+	}
+	return &in, scrub
 }
 
 // unprefixed sends StartSyncExecution's sync-<host> requests to <host>.

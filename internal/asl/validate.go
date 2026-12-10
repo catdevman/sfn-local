@@ -1377,6 +1377,32 @@ func checkTaskResource(st *State, express bool, ptr string) error {
 			return defErr(codeSchema, "Parameters field is required for resource ARN: "+st.Resource, join(ptr, "Resource"))
 		}
 	}
+	if connectorBase(st.Resource) == httpInvoke {
+		return checkHTTPInvoke(st, ptr)
+	}
+	return nil
+}
+
+const httpInvoke = "arn:aws:states:::http:invoke"
+
+// checkHTTPInvoke refuses a literal ApiEndpoint with a query, as AWS does
+// with this message in the http-invoke recording.
+func checkHTTPInvoke(st *State, ptr string) error {
+	raw, field := st.Parameters, "Parameters"
+	if st.JSONata {
+		raw, field = st.Arguments, "Arguments"
+	}
+	var params map[string]json.RawMessage
+	if json.Unmarshal(raw, &params) != nil {
+		return nil
+	}
+	var endpoint string
+	if json.Unmarshal(params["ApiEndpoint"], &endpoint) != nil || strings.HasPrefix(endpoint, "{%") {
+		return nil
+	}
+	if strings.Contains(endpoint, "?") {
+		return defErr(codeSchema, "The value for the 'ApiEndpoint' field must not contain query parameters", join(ptr, field))
+	}
 	return nil
 }
 

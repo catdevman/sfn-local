@@ -20,16 +20,18 @@ var (
 // Config is the process configuration. Flags override environment variables.
 // The server reads MockConfig when a StartExecution ARN contains one # test suffix.
 type Config struct {
-	Account       string
-	Region        string
-	GlobalRegion  string
-	Port          int
-	BindAddress   string
-	Profile       api.Profile
-	MockConfig    string
-	WaitTimeScale *float64
-	WaitInvalid   bool
-	WaitRaw       string
+	Account      string
+	Region       string
+	GlobalRegion string
+	Port         int
+	BindAddress  string
+	Profile      api.Profile
+	MockConfig   string
+	// ConnectionsConfig is the connections file http:invoke reads.
+	ConnectionsConfig string
+	WaitTimeScale     *float64
+	WaitInvalid       bool
+	WaitRaw           string
 
 	LambdaEndpoint        string
 	BatchEndpoint         string
@@ -97,6 +99,7 @@ func parseArgs(args []string, getenv envFunc) (Config, error) {
 	}
 	fs.IntVar(&cfg.Port, "port", portDefault, "Listen port.")
 	stringFlag(fs, &cfg.BindAddress, "bindAddress", "bind-address", "BIND_ADDRESS", "0.0.0.0", "Bind address.", getenv)
+	stringFlag(fs, &cfg.ConnectionsConfig, "connectionsConfig", "connections-config", "SFN_CONNECTIONS_CONFIG", "./ConnectionsFile.json", "Connections file for http:invoke. A connection it does not list is read from EventBridge and Secrets Manager.", getenv)
 
 	compatDefault := "smithy"
 	if v, ok := getenv("SFN_COMPAT"); ok {
@@ -228,6 +231,8 @@ Step Functions Local 2.0.0 leaves API Gateway and EventBridge endpoint options o
 
 The mock file defaults to ./MockConfigFile.json (SFN_MOCK_CONFIG). An execution name may end in #TestCase, the same suffix Step Functions Local and LocalStack use. This process reads the file when a StartExecution state machine ARN contains one # test suffix.
 
+http:invoke reads each connection from the connections file, ./ConnectionsFile.json (SFN_CONNECTIONS_CONFIG), by ARN or name, as AuthorizationType and AuthParameters in the CreateConnection shape. A connection the file does not list is read from EventBridge DescribeConnection and its Secrets Manager secret when both endpoints are set.
+
 aws-sdk: tasks run through the AWS SDK for Go v2 when --aws-endpoint-url (AWS_ENDPOINT_URL) or AWS_ENDPOINT_URL_<SERVICE> is set. The per-service variable wins. internal/invoke/operations.toml lists the operations that run.
 
 Flags override environment variables.
@@ -266,6 +271,7 @@ func flagDefaults() string {
 	stringFlag(fs, &ignored.AWSEndpointURL, "aws-endpoint-url", "aws-endpoint-url", "AWS_ENDPOINT_URL", "", awsEndpointUsage, none)
 	fs.IntVar(&ignored.Port, "port", 8083, "Listen port.")
 	stringFlag(fs, &ignored.BindAddress, "bindAddress", "bind-address", "BIND_ADDRESS", "0.0.0.0", "Bind address.", none)
+	stringFlag(fs, &ignored.ConnectionsConfig, "connectionsConfig", "connections-config", "SFN_CONNECTIONS_CONFIG", "./ConnectionsFile.json", "Connections file for http:invoke. A connection it does not list is read from EventBridge and Secrets Manager.", none)
 	var compat string
 	fs.StringVar(&compat, "compat", "smithy", "Error profile: smithy or sfn-local.")
 	var wait string
@@ -309,6 +315,7 @@ func flagNames() []string {
 	stringFlag(fs, &cfg.EMROnEKSEndpoint, "emronEKSEndpoint", "emr-on-eks-endpoint", "EMR_ON_EKS_ENDPOINT", "", "", none)
 	fs.IntVar(&cfg.Port, "port", 8083, "")
 	stringFlag(fs, &cfg.BindAddress, "bindAddress", "bind-address", "BIND_ADDRESS", "0.0.0.0", "", none)
+	stringFlag(fs, &cfg.ConnectionsConfig, "connectionsConfig", "connections-config", "SFN_CONNECTIONS_CONFIG", "./ConnectionsFile.json", "", none)
 	var compat, wait string
 	fs.StringVar(&compat, "compat", "smithy", "")
 	fs.StringVar(&wait, "waitTimeScale", "", "")

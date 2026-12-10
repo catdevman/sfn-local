@@ -17,6 +17,7 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/catdevman/sfn-local/internal/api"
+	"github.com/catdevman/sfn-local/internal/connection"
 	"github.com/catdevman/sfn-local/internal/exec"
 	"github.com/catdevman/sfn-local/internal/mock"
 	"github.com/catdevman/sfn-local/internal/sdk"
@@ -129,6 +130,7 @@ func serve(ctx context.Context, cfg Config, stdout, stderr io.Writer) int {
 			Endpoints:         cfg.SDKEndpoints,
 		}),
 	}
+	runner.Connections = &connection.Resolver{Path: cfg.ConnectionsConfig, SDK: runner.SDK, HTTPClient: cfg.Outbound.HTTPClient}
 	st.OnDrop = runner.Forget
 	go exec.Sweep(ctx, st)
 	srv := &http.Server{

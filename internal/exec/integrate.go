@@ -42,6 +42,7 @@ func integrationResource(resource string) (base, mode string, ok bool) {
 		"arn:aws:states:::events:putEvents",
 		ecsRunTask,
 		apiGatewayInvoke,
+		httpTask,
 		athenaStartQuery,
 		"arn:aws:states:::athena:stopQueryExecution",
 		"arn:aws:states:::athena:getQueryExecution",
@@ -141,6 +142,9 @@ func (r *Runner) integrationReady(base string) bool {
 		return r.StepFunctionsEndpoint != ""
 	case apiGatewayInvoke:
 		return r.APIGatewayEndpoint != ""
+	case httpTask:
+		// It calls ApiEndpoint itself. Its connection is resolved per call.
+		return true
 	default:
 		return r.SDK.SupportsIntegration(base)
 	}
@@ -169,6 +173,8 @@ func (r *Runner) invokeService(callCtx, parent context.Context, arn string, meta
 		return r.invokeStartExecution(callCtx, parent, arn, meta, r.StepFunctionsEndpoint, mode, taskWins)
 	case apiGatewayInvoke:
 		return r.invokeAPIGateway(callCtx, parent, meta.input, taskWins)
+	case httpTask:
+		return r.invokeHTTP(callCtx, parent, meta.input, taskWins)
 	default:
 		out, err := r.SDK.CallIntegration(callCtx, base, []byte(meta.input))
 		return out, sdkFailure(err, parent, callCtx, taskWins, sdk.IntegrationFallback(base))

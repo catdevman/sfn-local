@@ -3,11 +3,13 @@ package api
 import (
 	"crypto/md5"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -78,6 +80,13 @@ func (f *recordingServices) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.sqs(w, body)
 	case "AWSEvents":
 		w.Header().Set("Content-Type", "application/x-amz-json-1.1")
+		if op == "DescribeConnection" {
+			// Every connection http-invoke reads from EventBridge is the
+			// missing one: the others are in the connections file.
+			w.WriteHeader(http.StatusBadRequest)
+			io.WriteString(w, `{"__type":"ResourceNotFoundException","message":"Failed to describe the connection(s). Connection does not exist."}`)
+			return
+		}
 		io.WriteString(w, `{"Entries":[{"EventId":"`+fakeUUID()+`"}],"FailedEntryCount":0}`)
 	case "AmazonEC2ContainerServiceV20141113":
 		f.ecs(w, op, body)
@@ -299,6 +308,47 @@ func recordingAPI(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("x-amzn-ErrorType", "MissingAuthenticationTokenException")
 		w.WriteHeader(http.StatusForbidden)
 		io.WriteString(w, `{"message":"Missing Authentication Token"}`)
+	}
+}
+
+// httpEcho answers as the recorder's HTTP echo function does behind its
+// function URL, which lowercases header names, joins repeated values with
+// commas, and adds the x-amzn-* and x-forwarded-* headers the function drops.
+func httpEcho(w http.ResponseWriter, r *http.Request) {
+	body, _ := io.ReadAll(r.Body)
+	headers := map[string]string{"host": r.Host}
+	for name, values := range r.Header {
+		lower := strings.ToLower(name)
+		if !strings.HasPrefix(lower, "x-amzn-") && !strings.HasPrefix(lower, "x-forwarded-") {
+			headers[lower] = strings.Join(values, ",")
+		}
+	}
+	var text any
+	if len(body) > 0 {
+		text = string(body)
+	}
+	reply := func(status int, v any) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		json.NewEncoder(w).Encode(v)
+	}
+	switch path := r.URL.Path; {
+	case path == "/oauth/token":
+		req, _ := json.Marshal(struct {
+			Method  string            `json:"method"`
+			Query   string            `json:"query"`
+			Headers map[string]string `json:"headers"`
+			Body    any               `json:"body"`
+		}{r.Method, r.URL.RawQuery, headers, text})
+		reply(http.StatusOK, map[string]any{"access_token": base64.RawURLEncoding.EncodeToString(req), "token_type": "Bearer", "expires_in": 3600})
+	case path == "/text":
+		w.Header().Set("Content-Type", "text/plain")
+		io.WriteString(w, "hello")
+	case strings.HasPrefix(path, "/status/"):
+		code, _ := strconv.Atoi(strings.TrimPrefix(path, "/status/"))
+		reply(code, map[string]any{"error": "bad"})
+	default:
+		reply(http.StatusOK, map[string]any{"echo": map[string]any{"method": r.Method, "path": path, "query": r.URL.RawQuery, "headers": headers, "body": text}})
 	}
 }
 
