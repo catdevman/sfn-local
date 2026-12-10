@@ -23,6 +23,13 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: Vet and test
+        env:
+          SFN_LOCAL_RELEASE: "1"
+        run: |
+          go vet ./...
+          go test -race ./...
+
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@v7
         with:
