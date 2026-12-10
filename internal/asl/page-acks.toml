@@ -34,7 +34,7 @@ sha256 = "12d79c305ce82656de82a1565a89c4ce9f3c8b449e9e47fc902641d8c186fc19"
 
 [[page]]
 id = "state-choice"
-sha256 = "c4a39a5fd3c82311e8190e7249f5da133a3bef86b6af55c96b7a9f7cbfc2d91b"
+sha256 = "feb36f944b714ca5599afbb1262db95d741d8e361ec24fb4575d92f6134e1206"
 
 [[page]]
 id = "state-parallel"
