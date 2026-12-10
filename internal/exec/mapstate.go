@@ -154,7 +154,10 @@ func mapItems(st *asl.State, root, ctx any, vars map[string]any) ([]any, error) 
 // mapOnce runs the iterations. A slot frees in index order, so MaxConcurrency
 // 1 runs them one after another. An iteration's MapIterationStarted follows
 // the last event of the iteration whose slot it took, or MapStateStarted, as
-// on AWS. A resuming attempt reuses each finished iteration's result and
+// on AWS. Each slot is a token holding that event's ID, taken when the
+// iteration is dispatched, so a goroutine that starts late still follows
+// its own slot. Without MaxConcurrency, every iteration follows
+// MapStateStarted. A resuming attempt reuses each finished iteration's result and
 // resumes each unfinished one at its open state without a new
 // MapIterationStarted.
 func (r *Runner) mapOnce(ctx context.Context, arn string, st *asl.State, root any, items []any, retries int, maxc *int64, started int64, resuming bool) branchResult {
@@ -164,9 +167,14 @@ func (r *Runner) mapOnce(ctx context.Context, arn string, st *asl.State, root an
 	}
 	child, cancel := context.WithCancel(ctx)
 	defer cancel()
-	var sem chan struct{}
+	// slots holds one token per free slot: the event a new iteration in that
+	// slot follows.
+	var slots chan int64
 	if maxc != nil && *maxc > 0 {
-		sem = make(chan struct{}, int(*maxc))
+		slots = make(chan int64, int(*maxc))
+		for range int(*maxc) {
+			slots <- started
+		}
 	}
 	var history []store.HistoryEvent
 	if resuming {
@@ -179,7 +187,6 @@ func (r *Runner) mapOnce(ctx context.Context, arn string, st *asl.State, root an
 	var mu sync.Mutex
 	var failed bool
 	var name, cause, failChain string
-	slotPrev := started
 	var lastSucceeded int64
 	note := func(c, errName, errCause string) {
 		mu.Lock()
@@ -206,25 +213,27 @@ dispatch:
 		if child.Err() != nil || stopRequested(ctx) {
 			break
 		}
-		if sem != nil {
+		prev := started
+		if slots != nil {
 			select {
-			case sem <- struct{}{}:
+			case prev = <-slots:
 			case <-child.Done():
 				break dispatch
 			}
 		}
 		wg.Add(1)
-		go func(i int, elem any) {
+		go func(i int, elem any, prev int64) {
 			defer wg.Done()
-			if sem != nil {
-				defer func() { <-sem }()
+			// release is what the next iteration in this slot follows.
+			release := prev
+			if slots != nil {
+				defer func() { slots <- release }()
 			}
 			if child.Err() != nil {
 				return
 			}
 			mu.Lock()
 			status[i] = iterStarted
-			prev := slotPrev
 			mu.Unlock()
 			idx := int32(i)
 			// Stamp this index on every event in the iteration. A nested Map keeps the outer index.
@@ -256,7 +265,7 @@ dispatch:
 				mu.Lock()
 				results[i] = res.output
 				status[i] = iterSucceeded
-				slotPrev = inner
+				release = inner
 				if id > lastSucceeded {
 					lastSucceeded = id
 				}
@@ -269,7 +278,7 @@ dispatch:
 				mu.Unlock()
 				note(c, res.errName, res.cause)
 			}
-		}(i, elem)
+		}(i, elem, prev)
 	}
 	wg.Wait()
 	if !r.Store.Running(arn) {
