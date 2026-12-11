@@ -17,7 +17,7 @@ import (
 	"github.com/catdevman/sfn-local/internal/store"
 )
 
-func TestPhaseILambdaInvoke(t *testing.T) {
+func TestIntegrationLambdaInvoke(t *testing.T) {
 	s := newService()
 	opt := `{"StartAt":"Call","States":{"Call":{"Type":"Task","Resource":"arn:aws:states:::lambda:invoke","Parameters":{"FunctionName":"fn","Payload":{"n":1}},"End":true}}}`
 	empty := runMachine(t, s, "lambda-empty", opt, "e", `{}`)
@@ -100,7 +100,7 @@ func TestPhaseILambdaInvoke(t *testing.T) {
 	}
 }
 
-func TestPhaseIQueryIntegrations(t *testing.T) {
+func TestQueryIntegrations(t *testing.T) {
 	s := newService()
 	var sqsTarget, sqsBody string
 	sqs := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -176,7 +176,7 @@ func TestPhaseIQueryIntegrations(t *testing.T) {
 	}
 }
 
-func TestPhaseIDynamoDBAndEventBridge(t *testing.T) {
+func TestIntegrationDynamoDBAndEventBridge(t *testing.T) {
 	s := newService()
 	var mu sync.Mutex
 	var targets []string
@@ -268,7 +268,7 @@ func TestPhaseIDynamoDBAndEventBridge(t *testing.T) {
 	jsonEqual(t, ebBody, `{"Entries":[{"Detail":"{\"k\":1}","DetailType":"x","Source":"app"}]}`)
 }
 
-func TestPhaseIStartExecutionSync(t *testing.T) {
+func TestIntegrationStartExecutionSync(t *testing.T) {
 	s := newService()
 	const (
 		plainARN = "arn:aws:states:us-east-1:123456789012:execution:child:plain"

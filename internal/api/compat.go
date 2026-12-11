@@ -5,7 +5,7 @@ import "github.com/catdevman/sfn-local/internal/api/gen"
 // Profile selects the error __type strings written on the wire.
 // smithy is the default and emits the public Smithy shape id.
 // sfn-local selects the Step Functions Local profile. The jar __type map
-// stays empty until a later phase has fixtures. The jar never shipped 14
+// stays empty until a fixture needs a jar-only name. The jar never shipped 14
 // operations. This profile returns HTTP 500 UnsupportedOperation for each
 // of them before decode, except TestState, which this server implements.
 type Profile string

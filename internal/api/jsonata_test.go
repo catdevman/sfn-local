@@ -34,7 +34,7 @@ const workedJSONata = `{
   }
 }`
 
-func TestPhase6JSONataAssign(t *testing.T) {
+func TestJSONataAssign(t *testing.T) {
 	s := newService()
 	ex := runMachine(t, s, "worked", workedJSONata, "run", `{"seen":true}`)
 	if ex.Status != store.ExecSucceeded {
@@ -54,7 +54,7 @@ func TestPhase6JSONataAssign(t *testing.T) {
 	}
 }
 
-func TestPhase6SucceedOutputAndContext(t *testing.T) {
+func TestJSONataSucceedOutputAndContext(t *testing.T) {
 	s := newService()
 	def := `{
 	  "QueryLanguage": "JSONata",
@@ -79,7 +79,7 @@ func TestPhase6SucceedOutputAndContext(t *testing.T) {
 	}
 }
 
-func TestPhase6OmittedOutput(t *testing.T) {
+func TestJSONataOmittedOutput(t *testing.T) {
 	s := newService()
 	pass := `{"QueryLanguage":"JSONata","StartAt":"P","States":{"P":{"Type":"Pass","End":true}}}`
 	ex := runMachine(t, s, "pass", pass, "run", `{"a":1}`)
@@ -126,7 +126,7 @@ func TestPhase6OmittedOutput(t *testing.T) {
 	jsonEqual(t, ex.Output, `{"Error":"CustomError","Cause":"once"}`)
 }
 
-func TestPhase6JSONPathVariables(t *testing.T) {
+func TestJSONPathVariables(t *testing.T) {
 	s := newService()
 	def := `{
 	  "StartAt": "P",
@@ -151,7 +151,7 @@ func TestPhase6JSONPathVariables(t *testing.T) {
 	}
 }
 
-func TestPhase6ParallelAndChoiceScopes(t *testing.T) {
+func TestVariableScopesParallelAndChoice(t *testing.T) {
 	s := newService()
 	hidden := `{
 	  "QueryLanguage": "JSONata",
@@ -217,7 +217,7 @@ func TestPhase6ParallelAndChoiceScopes(t *testing.T) {
 	}
 }
 
-func TestPhase6MapItemsAndCatch(t *testing.T) {
+func TestJSONataMapItemsAndCatch(t *testing.T) {
 	s := newService()
 	items := `{
 	  "QueryLanguage": "JSONata",
@@ -284,7 +284,7 @@ func TestPhase6MapItemsAndCatch(t *testing.T) {
 	}
 }
 
-func TestPhase6ArgumentsAndLimits(t *testing.T) {
+func TestJSONataArgumentsAndLimits(t *testing.T) {
 	s := newService()
 	uncaught := `{"QueryLanguage":"JSONata","StartAt":"T","States":{"T":{"Type":"Task","Resource":"` + lambdaARN + `","Arguments":"{% $nope %}","End":true}}}`
 	ex := runMachine(t, s, "args", uncaught, "run", `{}`)

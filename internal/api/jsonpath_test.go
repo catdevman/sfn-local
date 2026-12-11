@@ -10,7 +10,7 @@ import (
 	"github.com/catdevman/sfn-local/internal/store"
 )
 
-func TestPhase2Fixtures(t *testing.T) {
+func TestJSONPathFixtures(t *testing.T) {
 	s := newService()
 	choice := `{
 	  "StartAt": "C",
@@ -119,7 +119,7 @@ func TestPhase2Fixtures(t *testing.T) {
 	assertTypes(t, ex, "ExecutionStarted", "ChoiceStateEntered", "ExecutionFailed")
 }
 
-func TestPhase2ContextAndWait(t *testing.T) {
+func TestJSONPathContextAndWait(t *testing.T) {
 	s := newService()
 	start := time.Date(2026, 11, 10, 0, 0, 0, 0, time.UTC)
 	setClock(s, start)
@@ -225,7 +225,7 @@ func TestPhase2ContextAndWait(t *testing.T) {
 	}
 }
 
-func TestPhase2PayloadLimit(t *testing.T) {
+func TestJSONPathPayloadLimit(t *testing.T) {
 	s := newService()
 	big := strings.Repeat("a", 262145)
 	def := `{"StartAt":"P","States":{"P":{"Type":"Pass","Parameters":{"a":"` + big + `"},"End":true}}}`

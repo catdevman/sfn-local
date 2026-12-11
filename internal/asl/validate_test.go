@@ -90,7 +90,7 @@ func TestValidateOtherStateTypes(t *testing.T) {
 	}
 }
 
-func TestPhase0bValidatorMessages(t *testing.T) {
+func TestValidatorMessages(t *testing.T) {
 	task := func(resource, extra string) string {
 		return `{"StartAt":"T","States":{"T":{"Type":"Task","Resource":"` + resource + `"` + extra + `,"End":true}}}`
 	}

@@ -16,10 +16,10 @@ import (
 	"github.com/catdevman/sfn-local/internal/store"
 )
 
-func TestPhase4InlineMap(t *testing.T) {
+func TestInlineMap(t *testing.T) {
 	s := newService()
 	const def = `{"StartAt":"M","States":{"M":{"Type":"Map","ItemsPath":"$.items","MaxConcurrency":2,"Iterator":{"StartAt":"P","States":{"P":{"Type":"Pass","Parameters":{"n.$":"$.n"},"End":true}}},"End":true}}}`
-	ex := runPhase4(t, s, "map", def, "run", `{"items":[{"n":1},{"n":2}]}`)
+	ex := runChecked(t, s, "map", def, "run", `{"items":[{"n":1},{"n":2}]}`)
 	if ex.Status != store.ExecSucceeded {
 		t.Fatalf("%s %s %s", ex.Status, ex.Error, ex.Cause)
 	}
@@ -74,7 +74,7 @@ func TestPhase4InlineMap(t *testing.T) {
 		t.Fatalf("indexes %v", indexes)
 	}
 
-	empty := runPhase4(t, s, "empty", `{"StartAt":"M","States":{"M":{"Type":"Map","ItemsPath":"$.items","Iterator":{"StartAt":"P","States":{"P":{"Type":"Pass","End":true}}},"End":true}}}`, "run", `{"items":[]}`)
+	empty := runChecked(t, s, "empty", `{"StartAt":"M","States":{"M":{"Type":"Map","ItemsPath":"$.items","Iterator":{"StartAt":"P","States":{"P":{"Type":"Pass","End":true}}},"End":true}}}`, "run", `{"items":[]}`)
 	jsonEqual(t, empty.Output, `[]`)
 	if countEvents(empty, "MapStateStarted") != 1 || countEvents(empty, "MapIterationStarted") != 0 || countEvents(empty, "MapStateSucceeded") != 1 {
 		t.Fatalf("%v", typesOf(empty))
@@ -85,19 +85,19 @@ func TestPhase4InlineMap(t *testing.T) {
 		}
 	}
 
-	missing := runPhase4(t, s, "missing", def, "run", `{}`)
+	missing := runChecked(t, s, "missing", def, "run", `{}`)
 	// A JSONPath Map whose items cannot be read fails before it starts, with
 	// no MapStateFailed, as on AWS.
 	if missing.Error != "States.Runtime" || !missingCause(missing.Cause) || countEvents(missing, "MapStateStarted") != 0 || countEvents(missing, "MapStateFailed") != 0 {
 		t.Fatalf("%s %s %v", missing.Error, missing.Cause, typesOf(missing))
 	}
-	bad := runPhase4(t, s, "bad", def, "run", `{"items":1}`)
+	bad := runChecked(t, s, "bad", def, "run", `{"items":1}`)
 	if bad.Error != "States.Runtime" || bad.Cause != `Reference path "$.items" must point to array.` {
 		t.Fatalf("%s %s", bad.Error, bad.Cause)
 	}
 
 	inline := `{"StartAt":"M","States":{"M":{"Type":"Map","ItemProcessor":{"ProcessorConfig":{"Mode":"INLINE"},"StartAt":"P","States":{"P":{"Type":"Pass","End":true}}},"End":true}}}`
-	got := runPhase4(t, s, "inline", inline, "run", `[1,2]`)
+	got := runChecked(t, s, "inline", inline, "run", `[1,2]`)
 	jsonEqual(t, got.Output, `[1,2]`)
 
 	dist := `{"StartAt":"M","States":{"M":{"Type":"Map","End":true,"ItemProcessor":{"ProcessorConfig":{"Mode":"DISTRIBUTED"},"StartAt":"P","States":{"P":{"Type":"Pass","End":true}}}}}}`
@@ -107,7 +107,7 @@ func TestPhase4InlineMap(t *testing.T) {
 	}
 }
 
-func TestPhase4Parallel(t *testing.T) {
+func TestParallel(t *testing.T) {
 	s := newService()
 	release := make(chan struct{})
 	entered := make(chan struct{})
@@ -185,11 +185,11 @@ func TestPhase4Parallel(t *testing.T) {
 	}
 
 	params := `{"StartAt":"P","States":{"P":{"Type":"Parallel","Parameters":{"k":1},"Branches":[{"StartAt":"A","States":{"A":{"Type":"Pass","End":true}}},{"StartAt":"B","States":{"B":{"Type":"Pass","Result":2,"End":true}}}],"ResultSelector":{"first.$":"$[0]","second.$":"$[1]"},"End":true}}}`
-	selected := runPhase4(t, s, "select", params, "run", `{"ignored":true}`)
+	selected := runChecked(t, s, "select", params, "run", `{"ignored":true}`)
 	jsonEqual(t, selected.Output, `{"first":{"k":1},"second":2}`)
 
 	caught := `{"StartAt":"P","States":{"P":{"Type":"Parallel","Branches":[{"StartAt":"F","States":{"F":{"Type":"Fail","Error":"Boom","Cause":"no"}}},{"StartAt":"A","States":{"A":{"Type":"Pass","Result":1,"End":true}}}],"Catch":[{"ErrorEquals":["Boom"],"Next":"Later","ResultPath":"$.err"}],"End":true},"Later":{"Type":"Succeed"}}}`
-	ex = runPhase4(t, s, "catch", caught, "run", `{"a":1}`)
+	ex = runChecked(t, s, "catch", caught, "run", `{"a":1}`)
 	if ex.Status != store.ExecSucceeded {
 		t.Fatalf("%s %s %s", ex.Status, ex.Error, ex.Cause)
 	}
@@ -225,7 +225,7 @@ func TestPhase4Parallel(t *testing.T) {
 	}
 	cancelDef := `{"StartAt":"P","States":{"P":{"Type":"Parallel","Branches":[{"StartAt":"W","States":{"W":{"Type":"Wait","Seconds":30,"End":true}}},{"StartAt":"T","States":{"T":{"Type":"Task","Resource":"` + lambdaARN + `","End":true}}}],"End":true}}}`
 	began := time.Now()
-	ex = runPhase4(t, s, "cancel", cancelDef, "run", `{}`)
+	ex = runChecked(t, s, "cancel", cancelDef, "run", `{}`)
 	if time.Since(began) >= time.Second {
 		t.Fatalf("sibling cancel took %s", time.Since(began))
 	}
@@ -234,26 +234,26 @@ func TestPhase4Parallel(t *testing.T) {
 	}
 }
 
-func TestPhase4MapContext(t *testing.T) {
+func TestMapContext(t *testing.T) {
 	s := newService()
 	item := `{"StartAt":"M","States":{"M":{"Type":"Map","ItemsPath":"$.items","ItemSelector":{"i.$":"$$.Map.Item.Index","n.$":"$$.Map.Item.Value.n"},"Iterator":{"StartAt":"P","States":{"P":{"Type":"Pass","End":true}}},"End":true}}}`
-	ex := runPhase4(t, s, "item", item, "run", `{"items":[{"n":1},{"n":2}]}`)
+	ex := runChecked(t, s, "item", item, "run", `{"items":[{"n":1},{"n":2}]}`)
 	jsonEqual(t, ex.Output, `[{"i":0,"n":1},{"i":1,"n":2}]`)
 
 	params := `{"StartAt":"M","States":{"M":{"Type":"Map","ItemsPath":"$.items","Parameters":{"i.$":"$$.Map.Item.Index","n.$":"$$.Map.Item.Value.n"},"Iterator":{"StartAt":"P","States":{"P":{"Type":"Pass","End":true}}},"End":true}}}`
-	ex = runPhase4(t, s, "params", params, "run", `{"items":[{"n":1},{"n":2}]}`)
+	ex = runChecked(t, s, "params", params, "run", `{"items":[{"n":1},{"n":2}]}`)
 	jsonEqual(t, ex.Output, `[{"i":0,"n":1},{"i":1,"n":2}]`)
 
 	root := `{"StartAt":"M","States":{"M":{"Type":"Map","ItemsPath":"$.items","ItemSelector":{"i.$":"$$.Map.Item.Index","n.$":"$.items[0].n"},"Iterator":{"StartAt":"P","States":{"P":{"Type":"Pass","End":true}}},"End":true}}}`
-	ex = runPhase4(t, s, "root", root, "run", `{"items":[{"n":1},{"n":2}]}`)
+	ex = runChecked(t, s, "root", root, "run", `{"items":[{"n":1},{"n":2}]}`)
 	jsonEqual(t, ex.Output, `[{"i":0,"n":1},{"i":1,"n":1}]`)
 
 	inner := `{"StartAt":"M","States":{"M":{"Type":"Map","ItemsPath":"$.items","Iterator":{"StartAt":"P","States":{"P":{"Type":"Pass","Parameters":{"i.$":"$$.Map.Item.Index","v.$":"$$.Map.Item.Value.n"},"End":true}}},"End":true}}}`
-	ex = runPhase4(t, s, "inner", inner, "run", `{"items":[{"n":1},{"n":2}]}`)
+	ex = runChecked(t, s, "inner", inner, "run", `{"items":[{"n":1},{"n":2}]}`)
 	jsonEqual(t, ex.Output, `[{"i":0,"v":1},{"i":1,"v":2}]`)
 
 	wrapped := `{"StartAt":"M","States":{"M":{"Type":"Map","InputPath":"$.wrap","ItemsPath":"$.items","Iterator":{"StartAt":"P","States":{"P":{"Type":"Pass","Parameters":{"n.$":"$.n"},"End":true}}},"End":true}}}`
-	ex = runPhase4(t, s, "wrap", wrapped, "run", `{"wrap":{"items":[{"n":7}]},"other":1}`)
+	ex = runChecked(t, s, "wrap", wrapped, "run", `{"wrap":{"items":[{"n":7}]},"other":1}`)
 	jsonEqual(t, ex.Output, `[{"n":7}]`)
 
 	var current, maxSeen atomic.Int32
@@ -277,7 +277,7 @@ func TestPhase4MapContext(t *testing.T) {
 		}
 	}
 	bound := `{"StartAt":"M","States":{"M":{"Type":"Map","ItemsPath":"$.items","MaxConcurrency":1,"Iterator":{"StartAt":"W","States":{"W":{"Type":"Wait","Seconds":1,"End":true}}},"End":true}}}`
-	ex = runPhase4(t, s, "bound", bound, "run", `{"items":[1,2]}`)
+	ex = runChecked(t, s, "bound", bound, "run", `{"items":[1,2]}`)
 	jsonEqual(t, ex.Output, `[1,2]`)
 	if maxSeen.Load() != 1 {
 		t.Fatalf("max concurrency %d", maxSeen.Load())
@@ -305,7 +305,7 @@ func TestPhase4MapContext(t *testing.T) {
 				return context.DeadlineExceeded
 			}
 		}
-		ex = runPhase4(t, s, name, open, "run", `{"items":[1,2]}`)
+		ex = runChecked(t, s, name, open, "run", `{"items":[1,2]}`)
 		jsonEqual(t, ex.Output, `[1,2]`)
 		if entered.Load() != 2 {
 			t.Fatalf("%s entered %d", name, entered.Load())
@@ -336,7 +336,7 @@ func TestPhase4MapContext(t *testing.T) {
 		return exec.LambdaReply{Status: 200, FunctionError: "Unhandled", Payload: `{"errorType":"Boom","errorMessage":"no"}`}
 	}
 	sibling := `{"StartAt":"M","States":{"M":{"Type":"Map","ItemsPath":"$.items","Iterator":{"StartAt":"T","States":{"T":{"Type":"Choice","Choices":[{"Variable":"$.wait","BooleanEquals":true,"Next":"W"}],"Default":"L"},"W":{"Type":"Wait","Seconds":30,"End":true},"L":{"Type":"Task","Resource":"` + lambdaARN + `","End":true}}},"End":true}}}`
-	ex = runPhase4(t, s, "sibling", sibling, "run", `{"items":[{"wait":true},{"wait":false}]}`)
+	ex = runChecked(t, s, "sibling", sibling, "run", `{"items":[{"wait":true},{"wait":false}]}`)
 	if ex.Status != store.ExecFailed || ex.Error != "Boom" || countEvents(ex, "MapIterationFailed") != 1 || countEvents(ex, "MapIterationAborted") != 1 || countEvents(ex, "MapStateFailed") != 1 || countEvents(ex, "MapStateSucceeded") != 0 || countEvents(ex, "MapStateAborted") != 0 {
 		t.Fatalf("%s %s %s %v", ex.Status, ex.Error, ex.Cause, typesOf(ex))
 	}
@@ -350,7 +350,7 @@ func TestPhase4MapContext(t *testing.T) {
 	}
 
 	caught := `{"StartAt":"M","States":{"M":{"Type":"Map","ItemsPath":"$.items","Iterator":{"StartAt":"F","States":{"F":{"Type":"Fail","Error":"Boom","Cause":"no"}}},"Catch":[{"ErrorEquals":["Boom"],"Next":"Later","ResultPath":"$.err"}],"End":true},"Later":{"Type":"Succeed"}}}`
-	ex = runPhase4(t, s, "catch", caught, "run", `{"items":[1]}`)
+	ex = runChecked(t, s, "catch", caught, "run", `{"items":[1]}`)
 	jsonEqual(t, ex.Output, `{"items":[1],"err":{"Error":"Boom","Cause":"no"}}`)
 	if countEvents(ex, "MapStateFailed") != 1 || countEvents(ex, "MapStateExited") != 1 || countEvents(ex, "TaskStateExited") != 0 || countEvents(ex, "MapStateSucceeded") != 0 {
 		t.Fatalf("%v", typesOf(ex))
@@ -366,18 +366,18 @@ func TestPhase4MapContext(t *testing.T) {
 		slept = append(slept, d)
 		return nil
 	}
-	waited := runPhase4(t, s, "scaled-wait", `{"StartAt":"W","States":{"W":{"Type":"Wait","Seconds":5,"End":true}}}`, "run", `{}`)
+	waited := runChecked(t, s, "scaled-wait", `{"StartAt":"W","States":{"W":{"Type":"Wait","Seconds":5,"End":true}}}`, "run", `{}`)
 	if waited.Status != store.ExecSucceeded || len(slept) != 0 {
 		t.Fatalf("wait scale %s slept %v", waited.Status, slept)
 	}
-	ex = runPhase4(t, s, "retry-path", retry, "run", `{}`)
+	ex = runChecked(t, s, "retry-path", retry, "run", `{}`)
 	// States.Runtime is not retried, even by States.ALL.
 	if ex.Error != "States.Runtime" || !missingCause(ex.Cause) || countEvents(ex, "MapStateStarted") != 0 || countEvents(ex, "MapStateFailed") != 0 || len(slept) != 0 {
 		t.Fatalf("%s %s slept %v %v", ex.Error, ex.Cause, slept, typesOf(ex))
 	}
 }
 
-func TestPhase4RetryCountAndIntrinsics(t *testing.T) {
+func TestRetryCountAndIntrinsics(t *testing.T) {
 	s := newService()
 	s.Runner.Mocks = writeMock(t, `{
 		"StateMachines": {"ctx": {"TestCases": {"Zero": {"Call": "Ok"}, "One": {"Call": "Flaky"}}}},
@@ -427,12 +427,12 @@ func TestPhase4RetryCountAndIntrinsics(t *testing.T) {
 	}
 
 	// AWS reports RedriveCount 0 before a redrive. The jar has no RedriveCount.
-	redrive := runPhase4(t, s, "redrive", `{"StartAt":"P","States":{"P":{"Type":"Pass","Parameters":{"c.$":"$$.Execution.RedriveCount"},"End":true}}}`, "run", `{}`)
+	redrive := runChecked(t, s, "redrive", `{"StartAt":"P","States":{"P":{"Type":"Pass","Parameters":{"c.$":"$$.Execution.RedriveCount"},"End":true}}}`, "run", `{}`)
 	if redrive.Status != store.ExecSucceeded || redrive.Output != `{"c":0}` {
 		t.Fatalf("%s %s %s", redrive.Status, redrive.Error, redrive.Output)
 	}
 	s.Runner.JarContext = true
-	redrive = runPhase4(t, s, "redrive-jar", `{"StartAt":"P","States":{"P":{"Type":"Pass","Parameters":{"c.$":"$$.Execution.RedriveCount"},"End":true}}}`, "run", `{}`)
+	redrive = runChecked(t, s, "redrive-jar", `{"StartAt":"P","States":{"P":{"Type":"Pass","Parameters":{"c.$":"$$.Execution.RedriveCount"},"End":true}}}`, "run", `{}`)
 	if redrive.Error != "States.Runtime" || !missingCause(redrive.Cause) {
 		t.Fatalf("%s %s", redrive.Error, redrive.Cause)
 	}
@@ -483,7 +483,7 @@ func TestPhase4RetryCountAndIntrinsics(t *testing.T) {
 		t.Fatal(err)
 	}
 	call := `{"StartAt":"P","States":{"P":{"Type":"Pass","Parameters":` + string(raw) + `,"End":true}}}`
-	ex = runPhase4(t, s, "intrinsic", call, "run", `{}`)
+	ex = runChecked(t, s, "intrinsic", call, "run", `{}`)
 	if ex.Status != store.ExecSucceeded {
 		t.Fatalf("%s %s %s", ex.Status, ex.Error, ex.Cause)
 	}
@@ -496,7 +496,7 @@ func TestPhase4RetryCountAndIntrinsics(t *testing.T) {
 	}`)
 
 	idDef := `{"StartAt":"P","States":{"P":{"Type":"Pass","Parameters":{"id.$":"States.UUID()"},"End":true}}}`
-	ex = runPhase4(t, s, "uuid", idDef, "run", `{}`)
+	ex = runChecked(t, s, "uuid", idDef, "run", `{}`)
 	var idDoc struct {
 		ID string `json:"id"`
 	}
@@ -524,7 +524,7 @@ func TestPhase4RetryCountAndIntrinsics(t *testing.T) {
 			t.Fatal(err)
 		}
 		bad := `{"StartAt":"P","States":{"P":{"Type":"Pass","Parameters":{"v.$":` + string(quoted) + `},"End":true}}}`
-		ex = runPhase4(t, s, fmt.Sprintf("bad%d", i), bad, "run", `{}`)
+		ex = runChecked(t, s, fmt.Sprintf("bad%d", i), bad, "run", `{}`)
 		if ex.Error != "States.Runtime" || strings.Contains(ex.Cause, "IntrinsicFailure") {
 			t.Fatalf("%s -> %s %s", expr, ex.Error, ex.Cause)
 		}
@@ -534,18 +534,18 @@ func TestPhase4RetryCountAndIntrinsics(t *testing.T) {
 	}
 
 	unsupported := `{"StartAt":"P","States":{"P":{"Type":"Parallel","Branches":[{"StartAt":"T","States":{"T":{"Type":"Task","Resource":"arn:aws:states:::dynamodb:getItem","End":true}}}],"End":true}}}`
-	ex = runPhase4(t, s, "unsupported", unsupported, "run", `{}`)
+	ex = runChecked(t, s, "unsupported", unsupported, "run", `{}`)
 	if ex.Error != "States.Runtime" || !strings.Contains(ex.Cause, "unsupported resource") || !strings.Contains(ex.Cause, "dynamodb:getItem") || countEvents(ex, "ParallelStateFailed") != 1 || countEvents(ex, "ActivityScheduled") != 0 {
 		t.Fatalf("%s %s %v", ex.Error, ex.Cause, typesOf(ex))
 	}
 	activity := `{"StartAt":"P","States":{"P":{"Type":"Parallel","Branches":[{"StartAt":"T","States":{"T":{"Type":"Task","Resource":"arn:aws:states:::ecs:runTask","End":true}}}],"End":true}}}`
-	ex = runPhase4(t, s, "activity", activity, "run", `{}`)
+	ex = runChecked(t, s, "activity", activity, "run", `{}`)
 	if ex.Error != "States.Runtime" || !strings.Contains(ex.Cause, "unsupported resource") || !strings.Contains(ex.Cause, "ecs:runTask") || countEvents(ex, "ActivityScheduled") != 0 || countEvents(ex, "ActivityStarted") != 0 {
 		t.Fatalf("%s %s %v", ex.Error, ex.Cause, typesOf(ex))
 	}
 }
 
-func TestPhase4TestState(t *testing.T) {
+func TestTestStateJSONPathStates(t *testing.T) {
 	s := newService()
 	noTestLeak(t, s)
 	parallel := `{"StartAt":"P","States":{"P":{"Type":"Parallel","Branches":[{"StartAt":"A","States":{"A":{"Type":"Pass","Result":1,"End":true}}},{"StartAt":"B","States":{"B":{"Type":"Pass","Result":2,"End":true}}}],"Next":"Later"},"Later":{"Type":"Pass","Result":{"ran":true},"End":true}}}`
@@ -561,7 +561,7 @@ func TestPhase4TestState(t *testing.T) {
 	jsonEqual(t, str(out.Output), `[{"n":1},{"n":2}]`)
 }
 
-func TestPhase4StopMap(t *testing.T) {
+func TestStopMap(t *testing.T) {
 	s := newService()
 	entered := make(chan struct{})
 	var once sync.Once
@@ -596,7 +596,7 @@ func TestPhase4StopMap(t *testing.T) {
 	}
 }
 
-func runPhase4(t *testing.T, s *Service, name, def, execName, input string) store.Execution {
+func runChecked(t *testing.T, s *Service, name, def, execName, input string) store.Execution {
 	t.Helper()
 	ex := runMachine(t, s, name, def, execName, input)
 	assertEnum(t, ex)

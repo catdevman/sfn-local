@@ -1,4 +1,4 @@
-# Every SDK integration service. Phase G marks each one unsupported.
+# Every SDK integration service, and whether it runs here.
 
 [[service]]
 name = "AWS Agent Registry"

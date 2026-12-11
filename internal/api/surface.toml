@@ -1,4 +1,4 @@
-# Operation, member, and error classification. Phase G defers every operation.
+# Operation, member, and error classification.
 
 [[operation]]
 name = "CreateActivity"
