@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -306,21 +307,40 @@ func TestSyncWorkflow(t *testing.T) {
 	}
 }
 
+// TestLandedSpecFixtures ties the acceptance fixtures in docs/spec.md to
+// ROADMAP.md. Each fixture group is headed by the name of the roadmap
+// section it belongs to. That section must be checked, and a test in the
+// tree must run the group.
 func TestLandedSpecFixtures(t *testing.T) {
 	root := moduleRoot(t)
-	checked := checkedPhases(t, root)
-	fixtures := fixturePhases(t, root)
-	var pending []string
-	for _, phase := range checked {
-		if fixtures[phase] > 0 && !runnerRegistered(phase) {
-			pending = append(pending, phase)
+	checked := map[string]bool{}
+	for _, section := range checkedSections(t, root) {
+		checked[section] = true
+	}
+	fixtures := fixtureSections(t, root)
+	if len(fixtures) == 0 {
+		t.Fatal("docs/spec.md has no acceptance fixture groups")
+	}
+	tests := testFuncs(t, root)
+	var problems []string
+	for section, n := range fixtures {
+		switch {
+		case n == 0:
+			problems = append(problems, fmt.Sprintf("%q has a heading and no fixtures", section))
+		case !checked[section]:
+			problems = append(problems, fmt.Sprintf("%q is not a checked ROADMAP.md section", section))
+		case fixtureRunners[section] == "":
+			problems = append(problems, fmt.Sprintf("%q has no registered runner", section))
+		case !tests[fixtureRunners[section]]:
+			problems = append(problems, fmt.Sprintf("%q runner %s does not exist", section, fixtureRunners[section]))
 		}
 	}
-	if len(pending) != 0 {
-		t.Fatalf("checked phases have acceptance fixtures and no runner: %s", strings.Join(pending, ", "))
+	sort.Strings(problems)
+	if len(problems) != 0 {
+		t.Fatalf("acceptance fixtures:\n%s", strings.Join(problems, "\n"))
 	}
-	if fixtures["G"] != 0 {
-		t.Fatal("phase G does not execute states and has no acceptance fixture")
+	if fixtures["Protocol shell"] != 0 {
+		t.Fatal("the protocol shell does not execute states and has no acceptance fixture")
 	}
 }
 
@@ -362,13 +382,35 @@ func classified(status string) bool {
 
 const jarImage = "amazon/aws-stepfunctions-local:2.0.0"
 
-func runnerRegistered(phase string) bool {
-	switch phase {
-	case "1", "2", "3", "4", "6":
-		return true
-	default:
-		return false
+// fixtureRunners names the test that runs each fixture group in
+// docs/spec.md, keyed by its ROADMAP.md section.
+var fixtureRunners = map[string]string{
+	"Pass, Succeed, Fail":         "TestPassSucceedFail",
+	"JSONPath, Choice, Wait":      "TestJSONPathFixtures",
+	"Mocks, Lambda, Retry, Catch": "TestRetryOnceAndCatch",
+	"Parallel, Map, intrinsics":   "TestInlineMap",
+	"JSONata and variables":       "TestJSONataAssign",
+}
+
+// testFuncs lists the test functions declared in internal/api.
+func testFuncs(t *testing.T, root string) map[string]bool {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(root, "internal/api/*_test.go"))
+	if err != nil {
+		t.Fatal(err)
 	}
+	out := map[string]bool{}
+	decl := regexp.MustCompile(`(?m)^func (Test[A-Za-z0-9_]+)\(t \*testing\.T\)`)
+	for _, file := range files {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range decl.FindAllStringSubmatch(string(raw), -1) {
+			out[m[1]] = true
+		}
+	}
+	return out
 }
 
 func jarOracle(root string) (string, error) {
@@ -404,14 +446,14 @@ type oracleError string
 func (e oracleError) Error() string { return string(e) }
 
 func jsonataPin(root string) (string, error) {
-	phase6 := false
-	for _, phase := range checkedPhases(nil, root) {
-		if phase == "6" {
-			phase6 = true
+	jsonata := false
+	for _, section := range checkedSections(nil, root) {
+		if section == "JSONata and variables" {
+			jsonata = true
 		}
 	}
-	if !phase6 {
-		return "", oracleError("phase 6 heading is unchecked")
+	if !jsonata {
+		return "", oracleError("the JSONata and variables section is unchecked")
 	}
 	raw, err := os.ReadFile(filepath.Join(root, "aws-spec/jsonata/2.0.6/upstream.json"))
 	if err != nil {
@@ -439,18 +481,20 @@ func jsonataPin(root string) (string, error) {
 func landedFixtures(root string) []string {
 	var out []string
 	checked := map[string]bool{}
-	for _, phase := range checkedPhases(nil, root) {
-		checked[phase] = true
+	for _, section := range checkedSections(nil, root) {
+		checked[section] = true
 	}
-	for phase, n := range fixturePhases(nil, root) {
-		if checked[phase] && n > 0 && phase != "G" {
-			out = append(out, phase)
+	for section, n := range fixtureSections(nil, root) {
+		if checked[section] && n > 0 {
+			out = append(out, section)
 		}
 	}
+	sort.Strings(out)
 	return out
 }
 
-func checkedPhases(t *testing.T, root string) []string {
+// checkedSections lists the checked ROADMAP.md sections by name.
+func checkedSections(t *testing.T, root string) []string {
 	raw, err := os.ReadFile(filepath.Join(root, "ROADMAP.md"))
 	if err != nil {
 		if t != nil {
@@ -459,13 +503,16 @@ func checkedPhases(t *testing.T, root string) []string {
 		return nil
 	}
 	var out []string
-	for _, m := range regexp.MustCompile(`(?m)^## \[x\] Phase ([0-9A-Za-z]+)\b`).FindAllStringSubmatch(string(raw), -1) {
+	for _, m := range regexp.MustCompile(`(?m)^## \[x\] (.+?)\s*$`).FindAllStringSubmatch(string(raw), -1) {
 		out = append(out, m[1])
 	}
 	return out
 }
 
-func fixturePhases(t *testing.T, root string) map[string]int {
+// fixtureSections counts the fixtures under each #### heading of the
+// acceptance fixtures section of docs/spec.md. A fixture is a paragraph
+// that starts with a bold label.
+func fixtureSections(t *testing.T, root string) map[string]int {
 	raw, err := os.ReadFile(filepath.Join(root, "docs/spec.md"))
 	if err != nil {
 		if t != nil {
@@ -473,9 +520,28 @@ func fixturePhases(t *testing.T, root string) map[string]int {
 		}
 		return nil
 	}
+	text := string(raw)
+	start := strings.Index(text, "\n### Acceptance fixtures\n")
+	if start < 0 {
+		if t != nil {
+			t.Fatal("docs/spec.md has no Acceptance fixtures section")
+		}
+		return nil
+	}
+	text = text[start+1:]
+	if end := regexp.MustCompile(`(?m)^#{1,3} `).FindAllStringIndex(text, 2); len(end) == 2 {
+		text = text[:end[1][0]]
+	}
 	counts := map[string]int{}
-	for _, m := range regexp.MustCompile(`(?m)^\*\*Phase ([0-9A-Za-z]+)\b`).FindAllStringSubmatch(string(raw), -1) {
-		counts[m[1]]++
+	section := ""
+	for _, line := range strings.Split(text, "\n") {
+		switch {
+		case strings.HasPrefix(line, "#### "):
+			section = strings.TrimSpace(strings.TrimPrefix(line, "#### "))
+			counts[section] += 0
+		case strings.HasPrefix(line, "**") && section != "":
+			counts[section]++
+		}
 	}
 	return counts
 }

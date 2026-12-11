@@ -10,7 +10,7 @@
 | Behavior oracle (JSONata, variables) | AWS Step Functions as documented on 2026-11-10. LocalStack is an offline stand-in only where a case is already known to match AWS. |
 | License constraint | The image is under the AWS Customer Agreement (`LICENSE.txt` in the image). This server is original code that matches the external interface. It must not vendor, translate, or mechanically rewrite the decompiled Java. Class names below are citations of observed behavior, not a porting map. |
 
-The implementation language is an open question. Go is the leading candidate, Rust is acceptable, Zig is a poor fit. This document does not use Go types, Go modules, or a Go repository layout. Where the language changes the estimate, that delta is in the effort table and in Appendix A.
+The implementation language is Go. See Appendix A. This document does not use Go types, Go modules, or a Go repository layout, so a second implementation can be checked against the same fixtures.
 
 ---
 
@@ -20,7 +20,7 @@ Developers need a local Step Functions control plane and interpreter, including 
 
 This document specifies a clean-room process that speaks the same AWS JSON 1.0 HTTP interface as 2.0.0, runs the JSONPath state set the jar runs, and adds the JSONata and variable semantics AWS documents. Nothing is persisted. Executions, state machines, activities, tokens, and history live in process memory and are gone on exit.
 
-The smallest useful release executes Pass, Succeed, and Fail. The jar-shaped release adds JSONPath data flow, Choice, Wait, mocked and Lambda tasks, Retry, Catch, Parallel, inline Map, the context object, and the eighteen intrinsic functions the jar implements. JSONata and variables run on that engine. Phase I adds the optimized integrations named in the service invoker section when their endpoint is set. The reflective SDK layer stays out.
+The smallest useful release executes Pass, Succeed, and Fail. The jar-shaped release adds JSONPath data flow, Choice, Wait, mocked and Lambda tasks, Retry, Catch, Parallel, inline Map, the context object, and the eighteen intrinsic functions the jar implements. JSONata and variables run on that engine. The optimized integrations named in the service invoker section run when their endpoint is set. The reflective SDK layer stays out.
 
 A CreateStateMachine plus StartExecution of a Pass state with a literal `Result` was verified against a rebuilt 2.0.0 jar: status `SUCCEEDED`, output equal to that Result JSON.
 
@@ -51,9 +51,9 @@ Drop-in replacement for clients that already point `aws stepfunctions --endpoint
 
 1. Match the 2.0.0 wire protocol, the 23 operation names, the error `__type` strings, ARN shapes, and the JSONPath evaluation order closely enough that the same definition and input produce the same status, the same output JSON, and the same history event-type sequence as the jar.
 2. Accept and run `QueryLanguage` `JSONPath` and `JSONata` per the AWS docs cited in References, including `Assign`, `$states`, and variable scope.
-3. Keep every phase independently runnable and testable.
+3. Keep every feature area independently testable.
 4. Stay language-neutral. Expression engines are specified by behavior, not by a host type.
-5. Refuse, at execution time and with a clear error, any service call that is not a mock, a configured direct Lambda Invoke, a Phase I integration whose endpoint is set, or an `aws-sdk:` action that `internal/sdk` runs and whose endpoint is set, once the definition has passed validation. Create-time checks still reject what the jar rejects: EXPRESS activity, `.sync`, and `.waitForTaskToken` resources, and a registered `arn:aws:states:::` connector that omits `Parameters`. Resources that pass those checks and are not implemented fail at execution.
+5. Refuse, at execution time and with a clear error, any service call that is not a mock, a configured direct Lambda Invoke, an optimized integration whose endpoint is set, or an `aws-sdk:` action that `internal/sdk` runs and whose endpoint is set, once the definition has passed validation. Create-time checks still reject what the jar rejects: EXPRESS activity, `.sync`, and `.waitForTaskToken` resources, and a registered `arn:aws:states:::` connector that omits `Parameters`. Resources that pass those checks and are not implemented fail at execution.
 6. Bind the control plane in a way that matches the jar's default listen address, and ship a bind-address flag so operators can restrict it.
 
 ### Non-goals
@@ -63,10 +63,9 @@ Drop-in replacement for clients that already point `aws stepfunctions --endpoint
 - Inventing jar behavior for `TestState`, `ValidateStateMachineDefinition`, `RedriveExecution`, `PublishStateMachineVersion`, aliases, and versions. The jar returns these as absent. `--compat=sfn-local` still returns `UnsupportedOperation` for that set, except `TestState`. The default profile implements validate, versions, aliases, and `RedriveExecution`. Do not invent jar fixtures for them.
 - Parquet and Athena manifest input to `ItemReader`. Distributed Map runs, and so does Map Run redrive. See Distributed Map.
 - The reflective `AwsSdkConnector` path and `service-list.json`.
-- Batch, Glue, SageMaker, EKS, DataBrew, EMR on EKS, and the reflective SDK layer. `arn:aws:states:::aws-sdk:` tasks run through hand-written tables over the AWS SDK for Go v2 instead. See the service invoker. Phase I runs Lambda `arn:aws:states:::lambda:invoke`, SQS `sendMessage`, SNS `publish`, DynamoDB `getItem`, `putItem`, `updateItem`, `deleteItem`, EventBridge `putEvents`, ECS `runTask` (including `.sync`), API Gateway `invoke`, Athena `startQueryExecution` (including `.sync`), `stopQueryExecution`, `getQueryExecution`, and `getQueryResults`, and nested `states:startExecution` (including `.sync` and `.sync:2` on that resource) when the matching endpoint is set. `.waitForTaskToken` is Phase 5, not Phase 3.
+- Batch, Glue, SageMaker, EKS, DataBrew, EMR on EKS, and the reflective SDK layer. `arn:aws:states:::aws-sdk:` tasks run through hand-written tables over the AWS SDK for Go v2 instead. See the service invoker. The optimized integrations run Lambda `arn:aws:states:::lambda:invoke`, SQS `sendMessage`, SNS `publish`, DynamoDB `getItem`, `putItem`, `updateItem`, `deleteItem`, EventBridge `putEvents`, ECS `runTask` (including `.sync`), API Gateway `invoke`, Athena `startQueryExecution` (including `.sync`), `stopQueryExecution`, `getQueryExecution`, and `getQueryResults`, and nested `states:startExecution` (including `.sync` and `.sync:2` on that resource) when the matching endpoint is set.
 - CloudWatch log delivery. The logging-configuration field is accepted and validated. It is not shipped anywhere.
 - Copying jar bugs that mislead the CLI, except where an oracle test would otherwise be unsatisfiable. Each such bug is called out. The normative behavior is the corrected one unless a test says otherwise.
-- JSONPath variable assignment before the variables phase. `JsonPathValue` recognizing `$name` is not a reason to implement it early.
 
 ---
 
@@ -125,12 +124,12 @@ flowchart LR
 | Execution table | Status, input, output, dates, link to the definition snapshot used at start | History bytes |
 | Execution engine | One sequential state loop per execution, timeouts, stop | HTTP threads |
 | State handlers | Per-type steps and the history events those steps emit | The variable map of another execution |
-| JSONPath evaluator | Paths, payload templates, intrinsics | JSONata, variable writes before the variables phase |
+| JSONPath evaluator | Paths, payload templates, intrinsics | JSONata |
 | JSONata evaluator | `{% %}` expressions, `$states`, Step Functions functions, the ban on `$eval` | JSONPath `.$` keys |
 | Variable store | Per-execution scope tree. Child scopes for inline Map iterations and Parallel branches | Sibling scopes |
 | History log | Append-only event list per execution ARN | Metrics |
 | Mock resolver | Parsed mock file, keyed by state-machine name plus test-case name | How a Task is scheduled |
-| Service invoker | Direct Lambda Invoke, and the Phase I optimized calls when that service's endpoint is set | Arbitrary URLs taken from ASL |
+| Service invoker | Direct Lambda Invoke, and the optimized calls when that service's endpoint is set | Arbitrary URLs taken from ASL |
 | Activity table | Activity name and ARN | Task tokens |
 | Token table | Callback and activity tokens, queued work, heartbeat and timeout deadlines | State-machine definitions |
 | Tag table | Up to 50 tags per state machine or activity | AWS tagging service |
@@ -405,7 +404,7 @@ Timeouts:
 
 - State machine `TimeoutSeconds` defaults to 99999999. Standard executions are capped at 365 days. EXPRESS executions are capped at 300 seconds. The deadline is armed when the execution starts (`ExecutionManager`).
 - Task `TimeoutSeconds` / `TimeoutSecondsPath` null means the Lambda path waits up to the 365-day cap. A resolved path value must be an integer in `0..99999999`.
-- Heartbeat is Phase 5. `HeartbeatSeconds` must be less than the task timeout when both are set. The jar checks the path form against the timeout. Do the same for the literal form in Phase 5.
+- `HeartbeatSeconds` must be less than the task timeout when both are set. The jar checks the path form against the timeout. This server checks the literal form too.
 
 ### ASL accepted from the jar (JSONPath generation)
 
@@ -443,7 +442,7 @@ Per type:
 - **ItemProcessor.** `StartAt`, `States`, optional `ProcessorConfig`, optional `Retry`. `ProcessorConfig.Mode` is `INLINE` or `DISTRIBUTED`. `DISTRIBUTED` requires `ExecutionType` `STANDARD` or `EXPRESS`, is refused in an EXPRESS machine, and validates the child as that type. `ExecutionType` with `INLINE` is refused. See Distributed Map for the fields only `DISTRIBUTED` accepts.
 - **Retrier.** `ErrorEquals` required. `IntervalSeconds` default 1, range `0..99999999`. `MaxAttempts` default 3, range `0..99999999`. `BackoffRate` default 2.0, minimum 1.0. `MaxDelaySeconds` default 0 (no cap), if set range `1..31622400`. `JitterStrategy` `NONE` or `FULL`. Omitted means no jitter, same as `NONE`.
 - **Catcher.** `ErrorEquals` required. `Next` required, must name a state in the same `States` object. `ResultPath` default `$`, and null is legal (discard the error object, keep the state input).
-- **`States.ALL`.** On a retrier or a catcher, `ErrorEquals` may be exactly `["States.ALL"]` only when that object is the last element of its `Retry` or `Catch` array. Any other placement, including `States.ALL` beside another name, or a later entry after a `States.ALL` entry, is `SCHEMA_VALIDATION_FAILED` / `States.ALL must appear alone and at end of list`. Phase 0b locks that message.
+- **`States.ALL`.** On a retrier or a catcher, `ErrorEquals` may be exactly `["States.ALL"]` only when that object is the last element of its `Retry` or `Catch` array. Any other placement, including `States.ALL` beside another name, or a later entry after a `States.ALL` entry, is `SCHEMA_VALIDATION_FAILED` / `States.ALL must appear alone and at end of list`. A validator-message fixture locks that message.
 
 Choice rule, JSONPath. `Variable` and `Next` required on a top-level comparison, plus exactly one comparator. Comparators from `ChoiceMixin`:
 
@@ -466,13 +465,13 @@ Reference paths (`ResultPath`, `ItemsPath`, `Variable`, `*Path` fields) are a si
 
 **State-name scope.** Names are unique inside one `States` object. The same name may occur in a different branch or iterator. The jar's `WorkflowDefinition.build` flattens every branch into one map and can overwrite collisions. Do not copy that. Transition lookup uses the `States` object that contains the current state.
 
-**Create-time checks beyond the field table.** These are jar parity. They narrow Goal 5. A resource that passes them and is not a mock, a direct Lambda invoke, an activity, `.waitForTaskToken`, or a Phase I integration whose endpoint is set, still fails at execution as an unsupported resource.
+**Create-time checks beyond the field table.** These are jar parity. They narrow Goal 5. A resource that passes them and is not a mock, a direct Lambda invoke, an activity, `.waitForTaskToken`, or an optimized integration whose endpoint is set, still fails at execution as an unsupported resource.
 
 - `StartAt`, `Next`, Choice `Next`, Choice `Default`, and Catch `Next` must name a state in the **same** `States` object. A missing target is `MISSING_TRANSITION_TARGET` with message `Missing 'Next' target: <name>` (or `Missing transition pointer` when the field is null). An unreachable state is `MISSING_TRANSITION_TARGET` with `State "<name>" is not reachable.` A workflow with no Succeed, Fail, or `End: true` is `MISSING_END_STATE` / `Workflow has no terminal state`. The jar's name set is global across branches; this server keeps names per `States` object (Key Decision 22) and does not copy that global duplicate check.
 - EXPRESS, at create, rejects an activity ARN (`Express state machine does not support Activity ARN`), a resource ending in `.sync` (`Express state machine does not support '.sync' service integration`), and a resource ending in `.waitForTaskToken` (`Express state machine does not support '.waitForTaskToken' service integration ` — the jar's message has a trailing space). Error code `SCHEMA_VALIDATION_FAILED`. STANDARD machines may contain those resources.
-- A `states`-service ARN that 2.0.0's registry knows, with no `Parameters` on that state, is `SCHEMA_VALIDATION_FAILED` / `Parameters field is required for resource ARN: <arn>`. This server does not ship the registry or `service-list.json`. PR 2b checks in the resource strings the jar fixtures show as registered. An ARN not on that list does not require `Parameters`. A direct Lambda function ARN and an activity ARN do not require `Parameters`. The Lambda runtime pattern is not this create-time rule.
+- A `states`-service ARN that 2.0.0's registry knows, with no `Parameters` on that state, is `SCHEMA_VALIDATION_FAILED` / `Parameters field is required for resource ARN: <arn>`. This server does not ship the registry or `service-list.json`. This server checks in the resource strings the jar fixtures show as registered. An ARN not on that list does not require `Parameters`. A direct Lambda function ARN and an activity ARN do not require `Parameters`. The Lambda runtime pattern is not this create-time rule.
 - Logging configuration is accepted and not written to disk. Null configuration is valid. A null level is stored as `OFF`. `OFF` with no destinations is valid. Any other level requires exactly one destination. More than one destination fails even when the level is `OFF`. The destination must include a CloudWatch log-group ARN that passes the general ARN pattern. Messages, jar parity: `Must specify exactly one Log Destination`, `Must set valid CloudWatch Log Group ARN`. The check runs for EXPRESS on create, and for every type on update when logging configuration is present. An unknown level string is HTTP 400 `InvalidLoggingConfiguration` naming the level. The jar instead throws outside `HttpError` and returns an empty HTTP 500. That empty body is not copied.
-- `States.ALL` placement is the rule in the retrier section. The phase 0b fixture is a `Retry` whose first entry is `{"ErrorEquals":["States.ALL"],"MaxAttempts":1}` and whose second entry is `{"ErrorEquals":["States.Timeout"],"MaxAttempts":1}`. Create fails with `SCHEMA_VALIDATION_FAILED` and `States.ALL must appear alone and at end of list`. The same message is required for `Catch`, and for `ErrorEquals` that contains `States.ALL` next to another name.
+- `States.ALL` placement is the rule in the retrier section. The fixture is a `Retry` whose first entry is `{"ErrorEquals":["States.ALL"],"MaxAttempts":1}` and whose second entry is `{"ErrorEquals":["States.Timeout"],"MaxAttempts":1}`. Create fails with `SCHEMA_VALIDATION_FAILED` and `States.ALL must appear alone and at end of list`. The same message is required for `Catch`, and for `ErrorEquals` that contains `States.ALL` next to another name.
 - Tag length failures use the message in the error catalog (`Member must have length less than or equal to 80`) even though the limits are 1..128 and 0..256.
 
 **Payload limits.** 262144 bytes UTF-8 on execution input, on the parameters document, and on the state output. Error name length 256. Cause length 32768. When truncating for a history event, keep the name within 256 characters and the cause within 32768, ellipsis allowed.
@@ -509,7 +508,7 @@ Shared steps:
 3. Payload template, if `Parameters` is set (Pass, Task, Parallel) or the Map iteration override (`Parameters` if set, else `ItemSelector`). A key ending in `.$` is a string whose value is a JSONPath (`$...` or `$$...`) or a `States.*` call. Any other key is a literal, recursed into. The `. $` key is replaced by the key without the suffix. Both `foo` and `foo.$` is a validation error. The value of a `.$` key must be a string. Result larger than 262144 bytes is `States.DataLimitExceeded` with the parameters cause.
 4. Action, per type below.
 5. `ResultSelector`, Task, Map, and Parallel only, interpolates against the raw result the same way as `Parameters`.
-6. `ResultPath` injects that result into the **original** state input, not the filtered input. `$` replaces the input. `null` discards the result and keeps the original input. A reference path creates missing objects along the way only as far as the jar's `updateOutput` does: it must succeed for `$.a.b` when `a` exists. A type conflict is `States.ReferencePathConflict` or `States.Runtime`. Match the jar's message in the cause during Phase 2 tests; the error **name** for a path conflict that the helper classifies is `States.ReferencePathConflict`.
+6. `ResultPath` injects that result into the **original** state input, not the filtered input. `$` replaces the input. `null` discards the result and keeps the original input. A reference path creates missing objects along the way only as far as the jar's `updateOutput` does: it must succeed for `$.a.b` when `a` exists. A type conflict is `States.ReferencePathConflict` or `States.Runtime`. Tests match the jar's message in the cause; the error **name** for a path conflict that the helper classifies is `States.ReferencePathConflict`.
 7. `OutputPath` filters the injected document. `null` yields `{}`. `$` is identity.
 8. Oversize output is `States.DataLimitExceeded`.
 9. Append `<Type>StateExited` with `stateExitedEventDetails.name` and `.output`.
@@ -529,16 +528,16 @@ Terminal execution events also include `ExecutionStarted` (id 1, `previousEventI
 
 **Task.** Resolve the resource after the effective input is built.
 
-- If this execution has a mock map and the state name is in it, return the mock (Phase 3). Do not call the network.
-- Else if the resource matches `arn:aws:lambda:<region>:<account>:function:<name>` and `LAMBDA_ENDPOINT` is non-empty, Invoke (Phase 3).
-- Else if the resource is a Phase I optimized integration and that integration's endpoint is non-empty, call it. `.sync` is accepted only on `arn:aws:states:::states:startExecution`, `arn:aws:states:::ecs:runTask`, and `arn:aws:states:::athena:startQueryExecution`, and `.sync:2` only on `states:startExecution`. The contract is the service invoker section.
+- If this execution has a mock map and the state name is in it, return the mock. Do not call the network.
+- Else if the resource matches `arn:aws:lambda:<region>:<account>:function:<name>` and `LAMBDA_ENDPOINT` is non-empty, Invoke.
+- Else if the resource is an optimized integration and that integration's endpoint is non-empty, call it. `.sync` is accepted only on `arn:aws:states:::states:startExecution`, `arn:aws:states:::ecs:runTask`, and `arn:aws:states:::athena:startQueryExecution`, and `.sync:2` only on `states:startExecution`. The contract is the service invoker section.
 - Else fail the state at execution time with `States.Runtime` and a cause that includes the resource string and says the resource is not supported. The definition was already accepted. This replaces `AwsSdkConnector`.
 
 Lambda history, in order: `TaskStateEntered`, `LambdaFunctionScheduled` (`resource`, `input`, `timeoutInSeconds`), `LambdaFunctionStarted`, then one of `LambdaFunctionSucceeded` (`output` is the raw payload), `LambdaFunctionFailed` (`error`, `cause`), or `LambdaFunctionTimedOut` (`error` `States.Timeout`). On success, `TaskStateExited`. On uncaught failure, no `TaskStateExited`; the execution fails or a catcher writes the exit (below). The state result of a successful direct function invoke is the response payload JSON, not the Invoke envelope. `FunctionError` uses the payload's `errorType` string as the error name, or `Lambda.Unknown`.
 
 Optimized integration history uses the generic task names: `TaskStateEntered`, `TaskScheduled`, `TaskStarted`, then `TaskSucceeded`, `TaskFailed`, or `TaskTimedOut`. `arn:aws:states:::lambda:invoke` is this family, not the `LambdaFunction*` family. A direct function ARN stays on the Lambda event names, and its result stays the raw payload.
 
-Mock history uses the same task events as the resource family being mocked. A mocked Lambda uses the Lambda event names. A mocked anything-else uses `TaskScheduled`, `TaskStarted`, `TaskSucceeded` / `TaskFailed` / `TaskTimedOut`. Phase 3 may emit the generic task events for every mock. That is allowed until Phase 4 history parity, and the acceptance test for Phase 3 compares status and output, not Lambda-versus-Task event names. Phase 4 tightens Lambda event names for real Invoke.
+Mock history uses the same task events as the resource family being mocked. A mocked Lambda uses the Lambda event names. A mocked anything-else uses `TaskScheduled`, `TaskStarted`, `TaskSucceeded` / `TaskFailed` / `TaskTimedOut`. A real Lambda Invoke uses the Lambda event names too.
 
 **Retry.** After a failed action, before any catcher: walk `Retry` in order. The first retrier whose `ErrorEquals` matches is used. Backoff for attempt `n` (1 on the first retry):
 
@@ -640,7 +639,7 @@ Conformance compares event types **and** these detail member names. It still ign
 
 The jar registers these eighteen, by the `name()` of each class under `com.amazonaws.asl.json.intrinsic.function`. The call text is `States.<Name>(...)`. They are legal in payload templates and in `.$` strings. They are not JSONata. Do not implement `$eval` here either. A bad call is `States.Runtime`. There is no `States.IntrinsicFailure`.
 
-Where this list matches the jar, a Phase 4 diff against 2.0.0 includes the fixture. `States.ArrayUnique` order is the exception: see that row and Key Decisions. Do not re-open a row by reading the class.
+Where this list matches the jar, the diff against 2.0.0 includes the fixture. `States.ArrayUnique` order is the exception: see that row and Key Decisions. Do not re-open a row by reading the class.
 
 **`States.Format(template, values...)`.** At least the template is required. Walk the template left to right. A backslash escapes the next character, which is copied as itself, so `\{` is a literal `{` and `\\` is a literal backslash. A trailing backslash is consumed and does not appear. `{` must be followed immediately by `}`; that pair inserts the next value. A bare `}` fails. The number of `{}` pairs must equal the number of values. Inserted strings are their characters, numbers their decimal text, booleans `true` or `false`, null `null`. Fixture: `States.Format('id={}', 'A')` is `id=A`. `States.Format('\\{\\}')` is `{}`. `States.Format('a\\')` is `a`. `States.Format('{}')` and `States.Format('{')` fail.
 
@@ -679,7 +678,7 @@ Where this list matches the jar, a Phase 4 diff against 2.0.0 includes the fixtu
 
 Unseeded calls use a nondeterministic seed and are not compared. Fixture: `States.MathRandom(0, 10, 1)` is `5`.
 
-**`States.StringSplit(text, separator)`.** Both arguments are strings. The separator is a set of characters, not a literal string and not a regular expression. Empty tokens are dropped, including those from a repeated separator. Fixture: `States.StringSplit("a--b", "-")` is `["a", "b"]`. `States.StringSplit("a-b", "-x")` is `["a", "b"]`. AWS documents a literal delimiter; those tests are excluded from the JSONPath jar diff. This row is what Phase 4 implements.
+**`States.StringSplit(text, separator)`.** Both arguments are strings. The separator is a set of characters, not a literal string and not a regular expression. Empty tokens are dropped, including those from a repeated separator. Fixture: `States.StringSplit("a--b", "-")` is `["a", "b"]`. `States.StringSplit("a-b", "-x")` is `["a", "b"]`. AWS documents a literal delimiter; those tests are excluded from the JSONPath jar diff. This row is what this server implements.
 
 **`States.UUID()`.** A version-4 UUID string. Not stable across runs. Argument count is not checked. Do not compare the value.
 
@@ -726,18 +725,18 @@ A missing file or unknown test name when `#` was passed fails `StartExecution`. 
 
 An activity resource cannot be mocked. If the mock map names an activity state, the execution fails with `States.Runtime` and a cause that says the activity state cannot be mocked. Do not append `ActivityScheduled`. The jar throws an ordinary runtime exception instead of `States.Runtime`. The defined execution error is the divergence. PR 9 tests this.
 
-Direct function-ARN mocks use the Lambda mock path. `Return` may include `Payload`, `StatusCode`, and `FunctionError`. If `Payload` is absent, the whole `Return` object is the payload, and that payload is the state result. The Phase 3 `RetryOnce` fixture depends on that: `{"ok": true}` with no `Payload` field becomes the state output. A `Throw` whose `Error` string contains the substring `timeout` (case-sensitive) is `LambdaFunctionTimedOut` / `States.Timeout`, not a normal failure with that error name. Jar parity. A generic non-Lambda mock, when one exists, uses the same substring rule and does not pretend the error was a successful `Return`.
+Direct function-ARN mocks use the Lambda mock path. `Return` may include `Payload`, `StatusCode`, and `FunctionError`. If `Payload` is absent, the whole `Return` object is the payload, and that payload is the state result. The `RetryOnce` fixture depends on that: `{"ok": true}` with no `Payload` field becomes the state output. A `Throw` whose `Error` string contains the substring `timeout` (case-sensitive) is `LambdaFunctionTimedOut` / `States.Timeout`, not a normal failure with that error name. Jar parity. A generic non-Lambda mock, when one exists, uses the same substring rule and does not pretend the error was a successful `Return`.
 
 ### Service invoker
 
-Phase 3 Lambda, direct function ARN only:
+Lambda, direct function ARN only:
 
 - Pattern `arn:aws:lambda:<region>:<account>:function:<name>` with optional alias or version suffix. Empty region or account is filled from the process config the way `ArnUtils.injectRegionAndAccountId` does.
 - HTTP API: `POST` to the configured endpoint's Lambda Invoke shape. The practical contract is the AWS Lambda `Invoke` API, `InvocationType` `RequestResponse`, `Payload` equal to the effective input string, `FunctionName` equal to the parsed function name. The endpoint is `LAMBDA_ENDPOINT` (for example `http://127.0.0.1:3001`). If the endpoint is empty and the task is not mocked, the state fails with `States.Runtime` / unsupported resource. Do not call real AWS.
 - Response payload is the state result. Payload over 262144 bytes is `States.DataLimitExceeded`.
 - No SigV4 is required against a local endpoint. If the endpoint returns 403, surface `Lambda.ServiceException`.
 
-Phase I optimized integrations run only when the matching endpoint is set. An empty endpoint fails the state with `States.Runtime` and a cause that contains the resource and `unsupported resource`. That includes `arn:aws:states:::lambda:invoke`, `arn:aws:states:::sqs:sendMessage`, and `arn:aws:states:::states:startExecution` on a STANDARD machine. Do not call real AWS. `internal/invoke/allow.toml` does not gate these calls. A mock still wins and does not call the endpoint. `.waitForTaskToken` on STANDARD does not call a service endpoint. The cause ends with a hint in parentheses: the endpoint setting that would make the resource run, such as `(set LAMBDA_ENDPOINT (--lambda-endpoint))` or `(set AWS_ENDPOINT_URL_DYNAMODB, DYNAMODB_ENDPOINT (--dynamodb-endpoint), or AWS_ENDPOINT_URL)`, or that an `aws-sdk:` action is not in the table, or which integrations run `.sync`, such as `(only arn:aws:states:::states:startExecution, arn:aws:states:::ecs:runTask, and arn:aws:states:::athena:startQueryExecution run .sync)`.
+Optimized integrations run only when the matching endpoint is set. An empty endpoint fails the state with `States.Runtime` and a cause that contains the resource and `unsupported resource`. That includes `arn:aws:states:::lambda:invoke`, `arn:aws:states:::sqs:sendMessage`, and `arn:aws:states:::states:startExecution` on a STANDARD machine. Do not call real AWS. `internal/invoke/allow.toml` does not gate these calls. A mock still wins and does not call the endpoint. `.waitForTaskToken` on STANDARD does not call a service endpoint. The cause ends with a hint in parentheses: the endpoint setting that would make the resource run, such as `(set LAMBDA_ENDPOINT (--lambda-endpoint))` or `(set AWS_ENDPOINT_URL_DYNAMODB, DYNAMODB_ENDPOINT (--dynamodb-endpoint), or AWS_ENDPOINT_URL)`, or that an `aws-sdk:` action is not in the table, or which integrations run `.sync`, such as `(only arn:aws:states:::states:startExecution, arn:aws:states:::ecs:runTask, and arn:aws:states:::athena:startQueryExecution run .sync)`.
 
 - `arn:aws:states:::lambda:invoke` uses `LAMBDA_ENDPOINT` and the same Invoke HTTP call as a direct function ARN. `FunctionName` is required. An omitted `Payload` is `{}`. The state result is `{"StatusCode": <http status>, "Payload": <parsed JSON>}`. `FunctionError`, a non-2xx status, and a non-JSON payload fail the task. A direct function ARN still returns the raw payload. History for this resource uses `TaskScheduled`, `TaskStarted`, and `TaskSucceeded`, not the `LambdaFunction*` names.
 - DynamoDB `getItem`, `putItem`, `updateItem`, and `deleteItem`, SQS `sendMessage`, SNS `publish`, and EventBridge `putEvents` run through the same AWS SDK for Go v2 clients as the `aws-sdk:` actions below, so parameters, results, and signing follow those rules. The endpoint is `AWS_ENDPOINT_URL_<SERVICE>`, then the service's flag (`DYNAMODB_ENDPOINT`, `SQS_ENDPOINT`, `SNS_ENDPOINT`, `EVENTBRIDGE_ENDPOINT`), then `AWS_ENDPOINT_URL`. Requests are signed with SigV4 and the credentials in "Outbound environment" below, or the dummy `abcd` / `1234`. DynamoDB Local refuses an unsigned request, and without `-sharedDb` it keeps one database per access key and region.
@@ -805,7 +804,7 @@ HTTP Task `arn:aws:states:::http:invoke` calls `ApiEndpoint` itself, through the
 - A service error is `<Prefix>.<Code>`, with `Exception` appended when the code lacks it, such as `S3.NoSuchKeyException`. The cause is the message plus `(Service: <Prefix>, Status Code: <status>, Request ID: <id>) (SDK Attempt Count: 1)`, with `, Extended Request ID: <id>` after the request ID for S3. A service error with no message uses `Service returned error code <Code>`. The AWS recordings confirm the names and this shape for S3, Step Functions, SSM, Secrets Manager, and Lambda. A transport failure is `<Prefix>.<Prefix>Exception`, such as `S3.S3Exception`, which is not checked against AWS.
 - A task event reports an integration resource the way AWS does: `arn:aws:states:::aws-sdk:s3:getObject` is `resourceType` `aws-sdk:s3` and `resource` `getObject`, and `arn:aws:states:::sqs:sendMessage.waitForTaskToken` is `sqs` and `sendMessage.waitForTaskToken`. Lambda function and activity ARNs are reported whole.
 - S3 uses path-style addressing and sends checksums only when an operation requires one. `getObject` returns `Body` as a string, and `getObject` and `headObject` always return `Metadata`, `{}` when the object has none, as AWS does, and a body over 262144 bytes is `States.DataLimitExceeded`. `putObject` takes `Body` as a string, and any other JSON value is written as its JSON text.
-- DynamoDB takes and returns attribute values in the wire shape. Its errors use the prefix `DynamoDb`, such as `DynamoDb.ConditionalCheckFailedException`. The Phase I `arn:aws:states:::dynamodb:` resources use the same client with the prefix `DynamoDB`. `aws-sdk:dynamodb` falls back to `--dynamodb-endpoint` / `DYNAMODB_ENDPOINT` when `AWS_ENDPOINT_URL_DYNAMODB` is unset, before `AWS_ENDPOINT_URL`.
+- DynamoDB takes and returns attribute values in the wire shape. Its errors use the prefix `DynamoDb`, such as `DynamoDb.ConditionalCheckFailedException`. The optimized `arn:aws:states:::dynamodb:` resources use the same client with the prefix `DynamoDB`. `aws-sdk:dynamodb` falls back to `--dynamodb-endpoint` / `DYNAMODB_ENDPOINT` when `AWS_ENDPOINT_URL_DYNAMODB` is unset, before `AWS_ENDPOINT_URL`.
 - Lambda, Secrets Manager, SSM, and Step Functions use the prefixes `Lambda`, `SecretsManager`, `Ssm`, and `Sfn`, such as `Ssm.ParameterNotFoundException`. Their environment variables are `AWS_ENDPOINT_URL_LAMBDA`, `AWS_ENDPOINT_URL_SECRETS_MANAGER`, `AWS_ENDPOINT_URL_SSM`, and `AWS_ENDPOINT_URL_SFN`. `aws-sdk:lambda` falls back to `--lambda-endpoint` / `LAMBDA_ENDPOINT`, and `aws-sdk:sfn` to `--step-functions-endpoint` / `STEP_FUNCTIONS_ENDPOINT`, before `AWS_ENDPOINT_URL`. `aws-sdk:sfn` can call this server.
 - Lambda `invoke` takes `Payload` as a string, and any other JSON value is sent as its JSON text. It returns `Payload` as a string, so a workflow reads it with `States.StringToJson`. The `lambda-invoke` recording confirms this. The optimized `arn:aws:states:::lambda:invoke` result is `StatusCode`, `Payload` parsed as JSON, `ExecutedVersion`, `SdkHttpMetadata` (`AllHttpHeaders`, `HttpHeaders`, and `HttpStatusCode`, from the function's HTTP response), and `SdkResponseMetadata.RequestId`. An endpoint that sends no `X-Amz-Executed-Version`, such as SAM's local Lambda, gets the requested qualifier or `$LATEST`, and one that sends no request ID gets a new UUID. SSM covers Parameter Store, Run Command, and tags. Secrets Manager and Step Functions cover every operation.
 - `internal/invoke/operations.toml` lists every operation of every client in `internal/sdk`, with status `implemented`, `codec`, or `unsupported`, and the members the codec cannot carry. `cmd/genops` writes it from the client's methods through `go generate`, so an SDK upgrade that adds an operation adds a row. `.waitForTaskToken` on an `aws-sdk:` resource is still a callback that does not make the call.
@@ -909,7 +908,7 @@ An expression that fails for a type error, a value outside the field's range, an
 | Fail | No output. The execution fails. |
 | Catch, when the catcher omits `Output` | `$states.errorOutput`. |
 
-**Frozen for this server.** The transforming-data page says a specified `Output` overrides "the state output default" and does not spell the default in one sentence. The task-state page says the same. The CDK `JsonataStateOptions` default is `$states.result` or `$states.errorOutput`, which covers Task and caught failures, not Pass. The input-output concepts page says state input passes through as output unless modified, which covers Pass, Choice, and Wait. The table above is the rule for an **omitted** `Output`. No live AWS or LocalStack run was available when Phase 6 locked it. `TestPhase6OmittedOutput` locks the implementation to the table. If a later live run disagrees, the run wins and this table is edited.
+**Frozen for this server.** The transforming-data page says a specified `Output` overrides "the state output default" and does not spell the default in one sentence. The task-state page says the same. The CDK `JsonataStateOptions` default is `$states.result` or `$states.errorOutput`, which covers Task and caught failures, not Pass. The input-output concepts page says state input passes through as output unless modified, which covers Pass, Choice, and Wait. The table above is the rule for an **omitted** `Output`. No live AWS or LocalStack run was available when this table was locked. `TestJSONataOmittedOutput` locks the implementation to the table. If a later live run disagrees, the run wins and this table is edited.
 
 An **explicit** `Output` or `Arguments` is any JSON value and replaces the default. All of these are legal: `"Output": "{% expr %}"`, `"Output": 42`, `"Output": true`, a nested object, and an array element such as `"Items": [1, "{% $two %}", 3]`. The Succeed state on the transforming-data page is the explicit-Output fixture below. `Result` on a JSONata Pass is a validation error. Omitted `Arguments` means the action receives the original state input.
 
@@ -983,7 +982,7 @@ Rules are still first-match in order.
 
 #### JSONPath-side Assign
 
-In the same phase as JSONata, or the immediately following package. Justification: the scope tree, the snapshot rule, and the history of "variables changed here" are one mechanism. Shipping JSONata `Assign` without JSONPath `Assign` leaves mixed-language machines, which AWS allows, half-implemented. The package split below puts the store and the JSONata writer first, and the JSONPath `key.$` writer immediately after, so each review is smaller. Do not put JSONPath `Assign` in Phase 2. `JsonPathValue` may recognize `$name` early and fail it with a clear "variables are not enabled" error if a template uses it before that package. Failing closed is better than treating `$name` as a path.
+JSONPath `Assign` shares the JSONata scope tree, snapshot rule, and history. One store, two writers. Shipping JSONata `Assign` without JSONPath `Assign` would leave mixed-language machines, which AWS allows, half-implemented.
 
 JSONPath `Assign` is a payload template. Keys ending in `.$` are expressions. The `$` root inside that template means:
 
@@ -993,11 +992,11 @@ JSONPath `Assign` is a payload template. Keys ending in `.$` are expressions. Th
 
 `ResultSelector` and `Assign` both see that same pre-assignment snapshot. A variable written by `Assign` is not visible to `ResultSelector` or `OutputPath` of this state. `$$` is still the context object. `$name` reads a variable. `$.name` reads the payload root.
 
-After the JSONPath-Assign package, `$identifier` is a variable read in **every** JSONPath expression and intrinsic argument: `InputPath`, `OutputPath`, `ItemsPath`, Choice `Variable`, `Parameters`, `ResultSelector`, `SecondsPath`, `TimestampPath`, and `States.Format('id={}', $saved)`. It is an error only in `ResultPath`. Before that package, a `$name` that is not `$.` or `$$` fails closed with a clear error, including inside `Assign`. `ResultPath` referencing a variable is a validation error in both periods.
+`$identifier` is a variable read in **every** JSONPath expression and intrinsic argument: `InputPath`, `OutputPath`, `ItemsPath`, Choice `Variable`, `Parameters`, `ResultSelector`, `SecondsPath`, `TimestampPath`, and `States.Format('id={}', $saved)`. It is an error only in `ResultPath`. `ResultPath` referencing a variable is a validation error.
 
 #### Worked JSONata machine
 
-Phase 6 must run this definition. Input is `{"seen": true}`.
+This server runs this definition. Input is `{"seen": true}`.
 
 ```json
 {
@@ -1064,14 +1063,12 @@ History types: `ExecutionStarted`, `PassStateEntered`, `PassStateExited`, `PassS
 
 This is a new process, not a change to an existing codebase. The external interface is the 2.0.0 HTTP API plus the ASL fields AWS added after that image.
 
-New request fields the jar rejects and this server accepts, once Phase 6 is present:
+New request fields the jar rejects and this server accepts:
 
 - Top-level and per-state `QueryLanguage`.
 - `Arguments`, `Output`, `Assign`, `Condition`, `Items`.
 - `{% %}` in the value positions listed above.
-- `Assign` using `key.$` on JSONPath states, in the JSONPath-Assign package.
-
-Until that phase, `QueryLanguage` and the JSONata-only fields still fail validation with `InvalidDefinition` / `SCHEMA_VALIDATION_FAILED`, which is the jar's behavior. Do not half-accept the field.
+- `Assign` using `key.$` on JSONPath states.
 
 No new operation is required for JSONata. `CreateStateMachine` and `StartExecution` stay the same. `DescribeExecution.output` is whatever the last state output was.
 
@@ -1100,12 +1097,13 @@ assign(scope, pairs) -> scope   # snapshot already evaluated
 
 Greenfield. No migration.
 
-The only schema change across phases is additive:
+The in-memory store holds:
 
-- Phase 1 adds the execution and history tables.
-- Phase 3 adds the mock cache and the per-execution attempt counter.
-- Phase 5 adds activities and tokens.
-- Phase 6 adds the variable scope tree on the execution. It is empty for JSONPath executions that do not use `Assign`.
+- State machines, versions, aliases, activities, and tags.
+- Executions and their history.
+- The mock cache and the per-execution attempt counter.
+- Activity and callback tokens.
+- The variable scope tree on each execution. It is empty for JSONPath executions that do not use `Assign`.
 
 Snapshots: an execution stores the definition text it started with and the parsed graph. Updating the state machine does not rewrite the snapshot.
 
@@ -1191,9 +1189,11 @@ This server's own calls, to Lambda, nested Step Functions, API Gateway, and ever
 
 ### Acceptance fixtures
 
-Each fixture is one definition, one input, one expected status, one expected output JSON.
+Each fixture is one definition, one input, one expected status, one expected output JSON. Each `####` heading names the [ROADMAP.md](../ROADMAP.md) section the fixtures under it belong to. `TestLandedSpecFixtures` fails when a heading names a section that is not checked, or one with no registered test.
 
-**Phase 1, Pass literal Result.** Input `{"n":1}`.
+#### Pass, Succeed, Fail
+
+**Pass literal Result.** Input `{"n":1}`.
 
 ```json
 {"StartAt":"P","States":{"P":{"Type":"Pass","Result":{"ok":true},"End":true}}}
@@ -1201,7 +1201,7 @@ Each fixture is one definition, one input, one expected status, one expected out
 
 Status `SUCCEEDED`. Output `{"ok":true}`. History types: `ExecutionStarted`, `PassStateEntered`, `PassStateExited`, `ExecutionSucceeded`.
 
-**Phase 1, Fail.** Input `{}`.
+**Fail.** Input `{}`.
 
 ```json
 {"StartAt":"F","States":{"F":{"Type":"Fail","Error":"Boom","Cause":"no"}}}
@@ -1209,7 +1209,9 @@ Status `SUCCEEDED`. Output `{"ok":true}`. History types: `ExecutionStarted`, `Pa
 
 Status `FAILED`. History contains `FailStateEntered` and `ExecutionFailed` with error `Boom`. No `FailStateExited`.
 
-**Phase 2, Choice.** Input `{"n":2}`.
+#### JSONPath, Choice, Wait
+
+**Choice.** Input `{"n":2}`.
 
 ```json
 {
@@ -1228,13 +1230,13 @@ Status `FAILED`. History contains `FailStateEntered` and `ExecutionFailed` with 
 
 Status `SUCCEEDED`. Output `{"n":2}`.
 
-**Phase 2, Choice type mismatch.** Same shape, one rule `Variable` `$.n`, `StringEquals` `"1"`, `Next` `Yes`, `Default` `No`. `Yes` is Succeed, `No` is Succeed. Input `{"n":1}` (a number). The comparison is false. Status `SUCCEEDED`. Output `{"n":1}`. The state does not fail.
+**Choice type mismatch.** Same shape, one rule `Variable` `$.n`, `StringEquals` `"1"`, `Next` `Yes`, `Default` `No`. `Yes` is Succeed, `No` is Succeed. Input `{"n":1}` (a number). The comparison is false. Status `SUCCEEDED`. Output `{"n":1}`. The state does not fail.
 
-**Phase 2, `IsTimestamp` false.** One rule `Variable` `$.s`, `IsTimestamp` `false`, `Next` `Yes`, `Default` `No`. Both targets are Succeed. Input `{"s":"nope"}`. The string is not an offset date-time, so the predicate is false and operand `false` matches. Status `SUCCEEDED`. Output `{"s":"nope"}`. The `Yes` state runs. `IsTimestamp: true` on the same input takes `No`.
+**`IsTimestamp` false.** One rule `Variable` `$.s`, `IsTimestamp` `false`, `Next` `Yes`, `Default` `No`. Both targets are Succeed. Input `{"s":"nope"}`. The string is not an offset date-time, so the predicate is false and operand `false` matches. Status `SUCCEEDED`. Output `{"s":"nope"}`. The `Yes` state runs. `IsTimestamp: true` on the same input takes `No`.
 
-**Phase 2, Choice short-circuit.** One rule whose `And` is `[{"Variable":"$.n","NumericEquals":0},{"Variable":"$.missing","StringEquals":"x"}]`, `Next` `Yes`, `Default` `No`. Both targets are Succeed. Input `{"n":1}`. The first arm is false, so the missing path is not read. Status `SUCCEEDED`. Output `{"n":1}`. If an implementation evaluates the second arm, the jar fails the state with `States.Runtime` and this fixture fails.
+**Choice short-circuit.** One rule whose `And` is `[{"Variable":"$.n","NumericEquals":0},{"Variable":"$.missing","StringEquals":"x"}]`, `Next` `Yes`, `Default` `No`. Both targets are Succeed. Input `{"n":1}`. The first arm is false, so the missing path is not read. Status `SUCCEEDED`. Output `{"n":1}`. If an implementation evaluates the second arm, the jar fails the state with `States.Runtime` and this fixture fails.
 
-**Phase 2, Parameters `.$`.** Input `{"user":{"name":"ada"}}`.
+**Parameters `.$`.** Input `{"user":{"name":"ada"}}`.
 
 ```json
 {
@@ -1251,9 +1253,11 @@ Status `SUCCEEDED`. Output `{"n":2}`.
 
 Output `{"name":"ada","static":1}`.
 
-**Phase 2, Wait scale.** Definition `Wait` `Seconds` 2 then `Succeed`. With `WAIT_TIME_SCALE=0`, the execution succeeds in well under a second and the output is the input. With the scale unset, the same definition waits about 2 seconds. Compare status and output to the jar. Compare duration only as a bound, not as a timestamp.
+**Wait scale.** Definition `Wait` `Seconds` 2 then `Succeed`. With `WAIT_TIME_SCALE=0`, the execution succeeds in well under a second and the output is the input. With the scale unset, the same definition waits about 2 seconds. Compare status and output to the jar. Compare duration only as a bound, not as a timestamp.
 
-**Phase 3, Retry then success.** State machine name `retry-sm`. Start ARN suffix `#RetryOnce`. Mock file:
+#### Mocks, Lambda, Retry, Catch
+
+**Retry then success.** State machine name `retry-sm`. Start ARN suffix `#RetryOnce`. Mock file:
 
 ```json
 {
@@ -1271,7 +1275,7 @@ Output `{"name":"ada","static":1}`.
 
 Definition: a Task `Resource` `arn:aws:lambda:us-east-1:123456789012:function:unused`, `Retry` `[{"ErrorEquals":["CustomError"],"IntervalSeconds":0,"MaxAttempts":2}]`, `End` true. `LAMBDA_ENDPOINT` empty. Status `SUCCEEDED`. Output `{"ok":true}` because `ResultPath` defaults to `$` and replaces the input with the mock return. History contains one `TaskStateEntered` and one `TaskStateExited`, not two enters.
 
-**Phase 3, Catch.** Same task, mock always throws `CustomError`, no successful attempt. Catch `ErrorEquals` `["CustomError"]`, `Next` a Succeed state, `ResultPath` `$.err`. Input `{}`. Output:
+**Catch.** Same task, mock always throws `CustomError`, no successful attempt. Catch `ErrorEquals` `["CustomError"]`, `Next` a Succeed state, `ResultPath` `$.err`. Input `{}`. Output:
 
 ```json
 {"err":{"Error":"CustomError","Cause":"once"}}
@@ -1279,7 +1283,9 @@ Definition: a Task `Resource` `arn:aws:lambda:us-east-1:123456789012:function:un
 
 Status `SUCCEEDED`. History contains `TaskStateExited` from the catcher, then `SucceedStateEntered`, `SucceedStateExited`, `ExecutionSucceeded`.
 
-**Phase 4, inline Map.** Input `{"items":[{"n":1},{"n":2}]}`.
+#### Parallel, Map, intrinsics
+
+**Inline Map.** Input `{"items":[{"n":1},{"n":2}]}`.
 
 ```json
 {
@@ -1303,13 +1309,15 @@ Status `SUCCEEDED`. History contains `TaskStateExited` from the catcher, then `S
 
 Output `[{"n":1},{"n":2}]`. History types include `MapStateEntered`, `MapStateStarted`, `MapIterationStarted`, `PassStateEntered`, `PassStateExited`, `MapIterationSucceeded`, `MapStateSucceeded`, `MapStateExited`. Two of each iteration and Pass event.
 
-**Phase 6, JSONata Assign.** The worked machine in the JSONata section. Expected output `{"x":6,"nextX":3,"a":6}`.
+#### JSONata and variables
 
-**Phase 6, negative.** Same machine, but `Swap.Output` is `{% $nextX %}`. Status `FAILED`. Error `States.QueryEvaluationError`.
+**JSONata Assign.** The worked machine in the JSONata section. Expected output `{"x":6,"nextX":3,"a":6}`.
 
-**Phase 6, explicit Succeed Output.** The transforming-data Succeed example. `QueryLanguage` `JSONata`. One Succeed state whose `Output` is `{"lastName":"{% 'Last=>' & $states.input.customer.lastName %}","orderValue":"{% $states.input.order.total %}"}`. Input `{"customer":{"firstName":"Martha","lastName":"Rivera"},"order":{"items":7,"total":27.91}}`. Status `SUCCEEDED`. Output `{"lastName":"Last=>Rivera","orderValue":27.91}`. This fixes explicit `Output` on Succeed. It does not freeze the omitted-Output row.
+**Negative.** Same machine, but `Swap.Output` is `{% $nextX %}`. Status `FAILED`. Error `States.QueryEvaluationError`.
 
-**Phase 6, JSONPath variable reads.** After the JSONPath-Assign package. Input `{"order":{"id":"A"}}`. `$` inside this Pass `Assign` is the Pass result after `Parameters`. Later states read `$saved` from Choice `Variable` and from `States.Format`, not only from a later `Parameters` block. Not compared to 2.0.0, because the jar rejects `Assign`. No live AWS or LocalStack run was available. The output below is the locked expectation. A later live run wins if it disagrees.
+**Explicit Succeed Output.** The transforming-data Succeed example. `QueryLanguage` `JSONata`. One Succeed state whose `Output` is `{"lastName":"{% 'Last=>' & $states.input.customer.lastName %}","orderValue":"{% $states.input.order.total %}"}`. Input `{"customer":{"firstName":"Martha","lastName":"Rivera"},"order":{"items":7,"total":27.91}}`. Status `SUCCEEDED`. Output `{"lastName":"Last=>Rivera","orderValue":27.91}`. This fixes explicit `Output` on Succeed. It does not freeze the omitted-Output row.
+
+**JSONPath variable reads.** Input `{"order":{"id":"A"}}`. `$` inside this Pass `Assign` is the Pass result after `Parameters`. Later states read `$saved` from Choice `Variable` and from `States.Format`, not only from a later `Parameters` block. Not compared to 2.0.0, because the jar rejects `Assign`. No live AWS or LocalStack run was available. The output below is the locked expectation. A later live run wins if it disagrees.
 
 ```json
 {
@@ -1338,48 +1346,13 @@ Output `[{"n":1},{"n":2}]`. History types include `MapStateEntered`, `MapStateSt
 
 Status `SUCCEEDED`. Output `{"label":"id=A"}`. A sibling definition whose `ResultPath` is `$saved` fails validation.
 
-**Phase 6, Parallel child scope.** `QueryLanguage` `JSONata`. A Parallel with two Pass branches. Each branch `Assign`s the new name `branchOnly` (`1` in the first branch, `2` in the second) and `Output`s that number. `Next` is a Pass whose `Output` is `{% $branchOnly %}`. Status `FAILED`. Error `States.QueryEvaluationError`. The parent does not see either branch's variable. A variant that ends on the Parallel with `Output` `{% $states.result %}` is `SUCCEEDED` with output `[1, 2]`.
+**Parallel child scope.** `QueryLanguage` `JSONata`. A Parallel with two Pass branches. Each branch `Assign`s the new name `branchOnly` (`1` in the first branch, `2` in the second) and `Output`s that number. `Next` is a Pass whose `Output` is `{% $branchOnly %}`. Status `FAILED`. Error `States.QueryEvaluationError`. The parent does not see either branch's variable. A variant that ends on the Parallel with `Output` `{% $states.result %}` is `SUCCEEDED` with output `[1, 2]`.
 
-**Phase 6, Choice Assign exclusion.** `QueryLanguage` `JSONata`. State-level `Assign` is `{"outputValue":"default path taken"}`. One rule: `Condition` `{% $states.input.score > 90 %}`, rule `Assign` `{"outputValue":"high score"}`, `Next` a Pass that outputs `{% $outputValue %}`. `Default` is that same Pass. Input `{"score":95}`: status `SUCCEEDED`, output `"high score"`. The state-level assign does not run. Input `{"score":50}`: status `SUCCEEDED`, output `"default path taken"`.
+**Choice Assign exclusion.** `QueryLanguage` `JSONata`. State-level `Assign` is `{"outputValue":"default path taken"}`. One rule: `Condition` `{% $states.input.score > 90 %}`, rule `Assign` `{"outputValue":"high score"}`, `Next` a Pass that outputs `{% $outputValue %}`. `Default` is that same Pass. Input `{"score":95}`: status `SUCCEEDED`, output `"high score"`. The state-level assign does not run. Input `{"score":50}`: status `SUCCEEDED`, output `"default path taken"`.
 
-**Phase 6, Catch Assign on a Map.** `QueryLanguage` `JSONata`. A Map over `[1]` whose iterator is a Fail `Error` `Boom`. The Map's Catch `Assign`s `{"caught":"{% $states.errorOutput.Error %}"}` and `Next`s a Pass that outputs `{% $caught %}`. Status `SUCCEEDED`. Output `"Boom"`. The name is visible in the parent scope. A definition that also assigns `caught` inside the iterator fails validation, because the Catch writes the parent and the iterator must not reuse that name.
+**Catch Assign on a Map.** `QueryLanguage` `JSONata`. A Map over `[1]` whose iterator is a Fail `Error` `Boom`. The Map's Catch `Assign`s `{"caught":"{% $states.errorOutput.Error %}"}` and `Next`s a Pass that outputs `{% $caught %}`. Status `SUCCEEDED`. Output `"Boom"`. The name is visible in the parent scope. A definition that also assigns `caught` inside the iterator fails validation, because the Catch writes the parent and the iterator must not reuse that name.
 
-**Phase 6, Map Items array.** `QueryLanguage` `JSONata`. Map `Items` `[1, "{% 2 %}", 3]`, iterator Pass `Output` `{% $states.input %}`, Map `End` true. Status `SUCCEEDED`. Output `[1, 2, 3]`. An object `Items` value fails validation.
-
----
-
-## Phased delivery
-
-Estimates are person-weeks for one engineer who already knows Step Functions, including tests against the oracle. They are ranges, not quotes. They do not include the optional integration backlog.
-
-| Phase | What is usable at the end | Estimate | Language note |
-|---|---|---|---|
-| 0 | Process, flags, HTTP, error envelope, in-memory Create/Describe/List/Delete/Update for state machines, activities as rows, tags. Field-table ASL validation and `QueryLanguage` rejection. Name, role, and ARN patterns from the control-plane section, including the path-capable role pattern. No execution. Unknown execution operations return `UnsupportedOperation`. | 1.5–2.5 | This cell is the field table and the control plane. It is not message-level validator parity. That is phase 0b. |
-| 0b | Fixture-backed create-time messages: EXPRESS activity / `.sync` / `.waitForTaskToken` bans, `Parameters` required for registered connectors, `StartAt` / `Next` / `Default` messages, logging-configuration messages, `States.ALL must appear alone and at end of list`, and the tag length sentence that says 80. | 1–2 | Not inside the 1.5–2.5. Not inside the 15–25 rollup. |
-| 1 | `StartExecution`, `DescribeExecution`, `GetExecutionHistory`, `StopExecution`, `StartSyncExecution`. Pass, Succeed, Fail. Literal `Result`. History for those states. Both machine types, with the EXPRESS timeout and history-drop rules. | 1.5–2.5 | |
-| 2 | JSONPath `InputPath`, `Parameters`, `ResultPath`, `OutputPath`, Choice, Wait, `WAIT_TIME_SCALE`. | 2–4 | Add 2–4 if the language has no JSONPath library and the payload-template subset must be written. Reference paths alone are not enough: template values are full JSONPath. |
-| 3 | Task via mock file and Lambda endpoint. Retry, Catch, task timeout. Unsupported resources fail at runtime. | 2–3 | Lambda needs an HTTP client, not a full AWS SDK. |
-| 4 | Parallel, inline Map, context object, eighteen intrinsics, history-type parity for the states above. | 4–6 | Intrinsic results, failures, and fixtures are in this document. The weeks are implementation and oracle tests, not time spent reading the decompile. Map/Parallel scheduling and history interleaving are the cost. |
-| 5 | Activities, `GetActivityTask`, `SendTask*` (PR 9, after phase 3). `.waitForTaskToken` is PR 10 and waits for the phase 4 context object (PR 8). Then `.sync` only if still wanted. | 2–3, plus 1–2 if `.sync` is included | The 2–3 covers activities and callbacks together. It does not let callbacks start before PR 8. |
-| 6 | JSONata 2.0.6, `Arguments`, `Output`, `Assign`, `$states`, scopes, Choice `Condition`, Map `Items`, `States.QueryEvaluationError`, then JSONPath `Assign`. | 4–7 with an embeddable engine | Add 3–8 if there is no way to embed the reference JSONata 2.0.6 engine. See Appendix A. |
-
-### Rollup
-
-| Cut | Phases | Person-weeks | What you can do |
-|---|---|---|---|
-| Smallest useful local runner | 0–1 | 3–5 | Create a machine and run Pass, Succeed, Fail. Field-table validator. No JSONPath, no tasks. No phase 0b. |
-| Jar-shaped JSONPath runner | 0–4 | 11–18 | The JSONPath surface local tests actually use, mocks, one Lambda endpoint. No JSONata. No activity tokens. Behavior, output, and history types. Not phase 0b's error-string pass. |
-| Validator message parity | 0b, after 0 | +1–2 | Create-time messages against the jar. Shown here so it is not hidden inside 15–25. |
-| JSONata on top | 6 added to 0–4 | 15–25 | Embeddable JSONata 2.0.6 engine. Not Zig. Not activities. Not `.sync`. Not phase 0b. |
-| Activities | 5 (PR 9), after phase 3 | +2–3 | `GetActivityTask` and `SendTask*`. This row does not include `.waitForTaskToken`. |
-| Callbacks | PR 10, after PR 8 | inside the phase 5 +2–3 | `.waitForTaskToken`. PR 8 builds `$$`. PR 10 adds `Task` before `Parameters` runs, so `$$.Task.Token` is visible. Do not start this from the activities row. |
-| `.sync` and optimized integrations | after 5, unbounded | not estimated as a block | Each integration is its own review. |
-
-**Exclusion savings.** Dropping the reflective SDK and the unused connectors avoids porting `service-list.json` and the `external/*` tree (on the order of a hundred classes) and avoids shipping a 1.9 GB dependency set. A reasonable lower bound for that port, if someone tried it, is several engineer-months and a standing security review. Not doing it is the largest saving in the plan. Dropping persistence avoids a migration story and a locking design. Distributed Map runs its children as ordinary executions on the same runner, so it needs no second runtime.
-
-Each phase is releasable. Phase 0 is a control-plane stub with a field-table validator. Phase 0b is the message pass and can land beside Phase 1. Phase 1 is enough for "does the definition's Pass result come back." Phase 2 is enough for JSONPath unit workflows that do not call services. Phase 3 is enough for service tests that use the mock file. Phase 4 is the jar-shaped runner. Phase 6 is the JSONata runner. Activity workers (PR 9) can land after Phase 3 without waiting for Phase 4; that estimate assumes the history and task machinery of Phase 3 exist. `.waitForTaskToken` (PR 10) cannot. It reads the context object PR 8 builds, then adds `Task` so `$$.Task.Token` exists before `Parameters` interpolation. The PR 10 sequence is unchanged: dependencies are PR 8 and PR 9. Per-language deltas stay in Appendix A. The 15–25 cell assumes an embeddable 2.0.6 engine. Zig uses the +3–8 line in that appendix instead.
-
-**Why JSONPath Assign sits with Phase 6 and not Phase 2.** Phase 2 has to match the jar, which does not assign variables. Implementing `Assign` there would make jar-oracle diffs fail on definitions that do not contain the field only if we are careless, but it would also force the scope rules into the milestone whose oracle cannot check them. The snapshot rule is shared with JSONata and is easy to get wrong in isolation. One store, two writers, the JSONata writer reviewed first.
+**Map Items array.** `QueryLanguage` `JSONata`. Map `Items` `[1, "{% 2 %}", 3]`, iterator Pass `Output` `{% $states.input %}`, Map `End` true. Status `SUCCEEDED`. Output `[1, 2, 3]`. An object `Items` value fails validation.
 
 ---
 
@@ -1414,7 +1387,7 @@ A narrow patch that only relaxes validation, without adding an evaluator, does n
 
 ### 3. Clean-room server (this proposal)
 
-Original code, the same HTTP interface, a deliberately small invoker, and a place to put JSONata. The cost is the person-weeks in the rollup, and the risk of history-shape drift. The benefit is a process we can keep, test against the jar as a black box, and extend without copying it.
+Original code, the same HTTP interface, a deliberately small invoker, and a place to put JSONata. The cost is writing it, and the risk of history-shape drift. The benefit is a process we can keep, test against the jar as a black box, and extend without copying it.
 
 The proposal is alternative 3. Alternative 1 stays available as the short-term developer workaround and should be named in the README so nobody thinks this server is the only way to try JSONata today.
 
@@ -1496,14 +1469,14 @@ Stdout is enough. No log framework is required by this spec.
 
 ## Rollout Plan
 
-There is no hosted fleet. Rollout is the phase sequence and a git tag per phase.
+There is no hosted fleet. A release is a git tag and a binary.
 
-- Each phase merges only when its acceptance fixtures pass.
-- JSONPath fixtures from Phase 1 onward run in CI against a pinned 2.0.0 container when Docker is available, and are skipped with a clear message when it is not. Do not silently skip in the release pipeline.
+- A change merges only when its acceptance fixtures pass.
+- JSONPath fixtures run in CI against a pinned 2.0.0 container when Docker is available, and are skipped with a clear message when it is not. Do not silently skip in the release pipeline.
 - JSONata fixtures run against recorded expected JSON. A nightly or manual job may hit AWS. CI must not require AWS credentials to go green.
-- Configuration flag defaults do not change inside a phase once a tag exists. Flipping the bind address to loopback is a major version, called out in the release notes.
+- Configuration flag defaults do not change inside a major version. Flipping the bind address to loopback is a major version, called out in the release notes.
 - Rollback is "run the previous binary" or "run the 2.0.0 image." No data migration. In-memory state is discarded on purpose.
-- Feature flags are unnecessary if phases are compile-time increments. If JSONata must be dark in a binary that already contains it, a `--enable-jsonata` flag defaulting to true after Phase 6 is acceptable. Do not ship a flag that changes JSONPath results.
+- Do not ship a flag that changes JSONPath results.
 
 ---
 
@@ -1516,9 +1489,9 @@ There is no hosted fleet. Rollout is the phase sequence and a git tag per phase.
 | Variable scope mistakes. Child scopes that see sibling writes, Catch `Assign` that writes to the wrong scope, or `Output` that observes the write it runs beside, will pass casual tests and fail real machines. The Choice rule-versus-state `Assign` exclusion is the same class of bug. | High | The acceptance list includes the worked example, the two-branch Parallel test, the Choice `outputValue` exclusion, and the Map Catch `Assign`. |
 | A pure-Go JSONata engine can drift from jsonata-js 2.0.6 on predicates, numeric coercion, and undefined results. | Medium | Isolate the engine behind `eval_jsonata`. Pin gnata v0.6.2. Do not vendor a JavaScript runtime. A sidecar is not the default. |
 | Oracle disagreement between this spec's corrected bugs and the jar (Map `$$.Map` inside the iterator, catch exit type on Map, mock-file HTTP 500). | Medium | Conformance section says what is compared. Divergences are listed next to the behavior. Do not "fix" a fixture by copying the bug back. |
-| `States.MathRandom` seed compatibility. | Low | One pinned vector against the jar in Phase 4. |
+| `States.MathRandom` seed compatibility. | Low | One pinned vector against the jar. |
 | Wait-scale applied with a float64 multiply instead of the jar's float32 multiply. | Low | The normative multiply is float32. The 0.5×1 second test only checks that the scale is applied. It does not distinguish float32 from float64. |
-| Unauthenticated bind on `0.0.0.0`. | High if the host is reachable | Security section. The flag is part of Phase 0, not a follow-up. |
+| Unauthenticated bind on `0.0.0.0`. | High if the host is reachable | Security section. The bind flag shipped with the first build, not as a follow-up. |
 
 ---
 
@@ -1526,11 +1499,11 @@ There is no hosted fleet. Rollout is the phase sequence and a git tag per phase.
 
 1. **Language.** Decided: Go. The JSONata runtime is gnata v0.6.2. jsonata-js 2.0.6 remains the language reference. See Appendix A.
 2. **Bind-address default after the first stable release.** Keep `0.0.0.0` forever for jar compatibility, or flip to `127.0.0.1` in 2.0 of this server?
-3. **Omitted `Output` against a live AWS account.** The omitted-output table is frozen as the implementation rule and locked by `TestPhase6OmittedOutput`. No live run was available. If a later live run disagrees, the run wins. Explicit `Output`, including the Succeed example, is already specified.
+3. **Omitted `Output` against a live AWS account.** The omitted-output table is frozen as the implementation rule and locked by `TestJSONataOmittedOutput`. No live run was available. If a later live run disagrees, the run wins. Explicit `Output`, including the Succeed example, is already specified.
 4. **`DescribeExecution` while `RUNNING`.** Whether `output: null` is present. Comparison ignores it. A client that requires the key can be satisfied once we see one jar capture.
 5. **`SendTask*` `TaskTimedOut` argument.** Decided from `amazon/aws-stepfunctions-local:2.0.0`. The message is `Task Timed Out: '<resource>'`. An activity quotes its activity ARN. A callback quotes the resource with an empty region and account filled. The jar `__type` is `com.amazonaws.swf.service.v2.model#TaskTimedOut`. This server uses `com.amazonaws.sfn#TaskTimedOut` on the default profile and the same message. The jar also returns that `TaskTimedOut` message after success, failure, or stop. `--compat=sfn-local` keeps that and returns `TaskDoesNotExist` for a finished or stopped token. The default profile follows the AWS recording instead. See the error table.
 6. **Trailing bytes after one JSON HTTP body.** This spec rejects them. If a real client depends on the jar accepting them, relax the check.
-7. **Whether Phase 5 `.sync` is wanted at all.** Default is to stop after `.waitForTaskToken` unless a user asks.
+7. **Whether `.sync` is wanted at all.** Decided: yes. `.sync` runs for nested `states:startExecution`, ECS `runTask`, and Athena `startQueryExecution`, and `.sync:2` for nested `states:startExecution`.
 8. **JSONata memory cap number.** AWS says the limit exists and does not publish the byte count on the page fetched here. Start with a 32 MiB evaluator heap separate from the 10 MiB variable cap, and adjust when an AWS error message shows the real figure.
 
 Closed, so they are not questions for the implementer: Map `Items` as a JSON object is rejected in v1. `States.ArrayGetItem` does not wrap; a negative index and an index equal to the length fail, and an index past the length is JSON null.
@@ -1555,7 +1528,7 @@ Closed, so they are not questions for the implementer: Map `Items` as a JSON obj
 14. **Catch on Map and Parallel writes `MapStateExited` / `ParallelStateExited`.** The jar writes `TaskStateExited` for every catch. Task catches still write `TaskStateExited`.
 15. **Logging configuration is validated and not written to disk.** Avoids the jar's log-group path behavior.
 16. **Missing mock file is HTTP 400, not an empty HTTP 500.**
-17. **JSONata Assign and JSONPath Assign share one scope implementation, delivered in Phase 6, JSONPath Assign in the following package.** Phase 2 stays jar-compatible. After that package, `$identifier` is a variable read in every JSONPath expression and intrinsic argument, and it is an error only in `ResultPath`. The earlier text that only described `Assign` was incomplete.
+17. **JSONata Assign and JSONPath Assign share one scope implementation.** A JSONPath machine without `Assign` stays jar-compatible. `$identifier` is a variable read in every JSONPath expression and intrinsic argument, and it is an error only in `ResultPath`. The earlier text that only described `Assign` was incomplete.
 18. **`$eval` is not installed.** `$parse` is the JSON parser.
 19. **Child scopes for inline Map and Parallel; Catch on the Map or Parallel state writes to the parent scope; inner Assign cannot reuse an outer name.** Distributed Map children are separate executions with their own variable scope.
 20. **Omitted JSONata `Output` follows the table in this document**, with Succeed and Catch called out as needing one live confirmation.
@@ -1571,13 +1544,9 @@ Closed, so they are not questions for the implementer: Map `Items` as a JSON obj
 
 ## Appendix A — Language
 
-The decision is open. Effort deltas relative to the table above, for one engineer.
+The language is Go.
 
-**Go.** A static binary is straightforward. The standard library covers HTTP, JSON, and crypto for `States.Hash`. Lambda Invoke is a signed or unsigned HTTP POST; the full AWS SDK is optional and should not be linked unless an integration needs a modeled client. The JSONata runtime is `github.com/recolabs/gnata` v0.6.2. jsonata-js 2.0.6 is the language reference and is not embedded. `jsonata-go` shadows input fields and is not the engine. gnata accepts `?:` and `??`; the validator rejects them. `$random(1)` from this engine is `0.42002406436877837`. JSONPath is the in-tree payload-template subset, checked against the jar. Phase 6 did not require a JavaScript interpreter.
-
-**Rust.** `asl` 0.2.0 is a partial interpreter. It does not remove the need to own validation, history, and the HTTP facade, and it must not be wrapped if its evaluation order disagrees with this spec. Treat it as a reference, not as a dependency, unless a spike shows it passes the Phase 1 and Phase 2 fixtures. `jsonata-rs` is an incomplete alpha and is not 2.0.6. JSONata still wants an embedded engine (QuickJS or a wasm build of the JS library). Net effort is similar to Go. The HTTP stack and the static binary are fine. AWS SDK crates exist if a later integration wants them. Do not take them in Phase 3.
-
-**Zig.** No ASL library, no JSONata library, no mature AWS SDK. Phase 0 is still a small HTTP server, but JSON parsing, the JSONPath subset, and the test harness are more expensive. Embedding a JS engine is the hard part and is less well trodden than in Go or Rust. Add roughly 1–2 weeks to Phase 0–1, 2–4 weeks to Phase 2 on top of the "no JSONPath library" delta, and treat Phase 6 as the +3–8 week case with a real risk that embedding is the whole phase. Not recommended for a first implementation. Not forbidden by this spec.
+**Go.** A static binary is straightforward. The standard library covers HTTP, JSON, and crypto for `States.Hash`. Lambda Invoke is a signed or unsigned HTTP POST; the full AWS SDK is optional and should not be linked unless an integration needs a modeled client. The JSONata runtime is `github.com/recolabs/gnata` v0.6.2. jsonata-js 2.0.6 is the language reference and is not embedded. `jsonata-go` shadows input fields and is not the engine. gnata accepts `?:` and `??`; the validator rejects them. `$random(1)` from this engine is `0.42002406436877837`. JSONPath is the in-tree payload-template subset, checked against the jar. JSONata needs no JavaScript interpreter.
 
 **Any language.** The tests are black-box. A second implementation can be checked against the same fixtures. That is why the spec does not name modules.
 
@@ -1592,122 +1561,3 @@ The decision is open. Effort deltas relative to the table above, for one enginee
 - [JSONata 2.0.6 language](https://docs.jsonata.org/overview.html) (the AWS page points at the 2.0.6 specification)
 - Amazon States Language, JSONPath generation, as enforced by `validatorRule.json` in the 2.0.0 jar rather than by a later public ASL revision.
 - LocalStack Step Functions, as the practical offline JSONata alternative named in Alternatives. Not an oracle unless a fixture has been cross-checked with AWS.
-
----
-
-## PR Plan
-
-Language-neutral work packages, in order. Each one is reviewable on its own and leaves the process runnable. "Components" are the parts from the diagram, not repository paths.
-
-### PR 1 — Process, configuration, HTTP envelope
-
-- **Title:** Phase 0: process flags, HTTP adapter, error catalog
-- **Components:** HTTP adapter, configuration, startup
-- **Dependencies:** none
-- **Description:** Listen on `BIND_ADDRESS:PORT` (default `0.0.0.0:8083`). Parse the flags and environment variables in the configuration table, including the derived endpoint names and the API Gateway and EventBridge flags the jar drops. Flags override environment. `-h` and `-v` exit 0. Version line on startup. `X-Amz-Target` dispatch, empty body `{}`, ignore unknown JSON fields, epoch-seconds timestamps, the `__type` / `message` envelope, `UnsupportedOperation` for unknown names. Info log `<operation> => <payload>`. No state machines yet. Tests: bind flag, port flag, missing header, unknown operation, timestamp numeric shape.
-
-### PR 2 — State machine and activity records, tags
-
-- **Title:** Phase 0: in-memory state machines, activities, and tags
-- **Components:** Operation handlers, state machine table, activity table, tag table, definition validator (JSONPath generation only)
-- **Dependencies:** PR 1
-- **Description:** `CreateStateMachine`, `DescribeStateMachine`, `ListStateMachines`, `UpdateStateMachine`, `DeleteStateMachine` (unknown ARN returns `{}`, status `DELETING`, sweep drops terminal executions on each pass and the machine only when none are `RUNNING`, same-definition create during `DELETING` does not reactivate). Name pattern, path-capable role pattern, and ARN rules. `StartExecution` idempotency is specified here even though the operation stays `UnsupportedOperation` until PR 3. `type` STANDARD default, EXPRESS accepted. ASL validator for the jar field set, including the `QueryLanguage` rejection. Not the message-level pass (PR 2b). Activity create, describe, list, delete as rows only. Tag and untag and list tags, including the length message that says 80. Pagination and `ValidationException` shapes. `ListExecutions` on EXPRESS is specified with the operation, which this PR may still leave unsupported if executions do not exist yet; the rejection itself lands with `ListExecutions` in PR 3. Tests: the Create response shape, duplicate name, bad definition, deleting status, role path `role/service-role/MyRole`.
-
-### PR 2b — Validator message parity
-
-- **Title:** Phase 0b: create-time messages against the jar
-- **Components:** Definition validator
-- **Dependencies:** PR 2
-- **Description:** Fixture-backed messages, not a wider field set. EXPRESS rejects activity, `.sync`, and `.waitForTaskToken` with the `SCHEMA_VALIDATION_FAILED` sentences in the create-time section, including the trailing space on the callback sentence. `Parameters` required for the registered `arn:aws:states:::` resources the jar fixtures list. `StartAt`, `Next`, and Choice `Default` must name a state in the same `States` object, with `Missing 'Next' target`. Logging configuration: null level becomes `OFF`, exactly one destination when the level is not `OFF`, log-group ARN required. EXPRESS on create, any type on update. `States.ALL` must be the only string in its `ErrorEquals` and that Retry or Catch object must be the last entry. The fixture is the two-entry `Retry` in the create-time section. Message: `States.ALL must appear alone and at end of list`. This is +1–2 person-weeks. It is not part of the Phase 0 1.5–2.5. PR 3 does not wait on it.
-
-### PR 3 — Execution loop for Pass, Succeed, and Fail
-
-- **Title:** Phase 1: start and describe Pass, Succeed, and Fail
-- **Components:** Execution engine, state handlers (Pass, Succeed, Fail), history log, execution table
-- **Dependencies:** PR 2
-- **Description:** `StartExecution` (async). Same input and status `RUNNING` returns the existing execution; a different input or a terminal execution is `ExecutionAlreadyExists`. `DescribeExecution`, `GetExecutionHistory`, `StopExecution` use the standard-execution ARN check: a real express ARN is `Invalid Arn: '<arn>'`, and only the literal `express:stateMachineName:` shape gets the resource-type sentence. `StartSyncExecution` is EXPRESS only, blocks that request, rejects `#`. `ListExecutions` on EXPRESS is `InvalidParameterValue`. Worker pool separate from the accept loop. Literal `Result` on Pass. History types and detail fields for these states. Execution timeout caps (365 days STANDARD, 300 seconds EXPRESS). EXPRESS history dropped at completion. An in-flight EXPRESS execution does not keep a `DELETING` machine alive. Terminal statuses. Fixtures: Pass literal Result, Fail, Stop. Jar oracle for status, output, and event types. Message-string parity is PR 2b, not a gate for this PR.
-
-### PR 4 — JSONPath data flow, Choice, and Wait
-
-- **Title:** Phase 2: InputPath, Parameters, ResultPath, OutputPath, Choice, Wait
-- **Components:** JSONPath evaluator, definition validator, Pass/Choice/Wait handlers
-- **Dependencies:** PR 3
-- **Description:** Payload templates and `.$` keys. Reference paths and `$$` against a minimal context (Execution, State, StateMachine) even if RetryCount is still trivial. Choice comparators including `StringMatches` and the six `Is*` tests. Each `Is*` result equals the boolean operand: `IsTimestamp: false` on `"nope"` matches and takes `Next`. A wrong JSON type is a failed comparison only for value comparators (`StringEquals` on a number, `BooleanEquals` on a non-boolean). `And` / `Or` / `Not` short-circuit. Wait timestamps are ISO-8601 extended offset date-times (`Z` or `±hh:mm`). `Seconds` is multiplied by 1000 before scaling. The scale multiply is float32, then cast toward zero. Negative scale is stored as positive. 256 KiB caps. Fixtures: Choice, type mismatch, `IsTimestamp` false, `And` short-circuit, Parameters, Wait scale, `InputPath` null, `ResultPath` null, `OutputPath` null. No variable writes. A `$name` reference that is not `$.` or `$$` fails with a clear runtime error.
-
-### PR 5 — Mocks, Lambda endpoint, Retry, and Catch
-
-- **Title:** Phase 3: mocked tasks, Lambda Invoke, retry, and catch
-- **Components:** Mock resolver, service invoker, Task handler, execution engine retry/catch
-- **Dependencies:** PR 4
-- **Description:** Mock file rules, `#` test-case suffix, attempt keys, `Return` / `Throw`, 1_000_000 byte cap, reload on hash change. HTTP 400 when the file or test is missing. HTTP 400 `InvalidArn` when the ARN contains more than one `#`. Overlapping selectors rejected at load. A missing attempt is `States.Runtime` and does not call the network. The mock attempt counter is not cleared on transition. Direct Lambda function ARN against `LAMBDA_ENDPOINT` only. For that mock path, a `Return` without `Payload` is the payload, and an `Error` containing `timeout` is `LambdaFunctionTimedOut` / `States.Timeout`. Any other resource that passed create-time checks: execution-time unsupported-resource error. Retry backoff, jitter, `States.TaskFailed` and `States.ALL` matchers (`States.ALL` matches every error; phase 0b already required it alone and last), interruptible sleep not scaled by the wait scale. Catch `ResultPath` and `TaskStateExited`. Task timeout. Fixtures: RetryOnce and Catch from the conformance section.
-
-### PR 6 — Parallel
-
-- **Title:** Phase 4a: Parallel branches
-- **Components:** Parallel state handler, execution engine, history log
-- **Dependencies:** PR 5
-- **Description:** Concurrent branches, result array in declaration order, cancel siblings on failure, `ParallelStateStarted` / `Succeeded` / `Failed` / `Exited`. Catch on Parallel writes `ParallelStateExited`, not `TaskStateExited`. Parameters and ResultSelector. Fixture: two Pass branches, output is a two-element array. History compared as a multiset plus the ordering constraints.
-
-### PR 7 — Inline Map
-
-- **Title:** Phase 4b: inline Map
-- **Components:** Map state handler, variable-store slot for iteration context (context only, no Assign yet), history log
-- **Dependencies:** PR 6
-- **Description:** `ItemsPath`, `MaxConcurrency` including 0, `Iterator` and `ItemProcessor` with `Mode: INLINE` only, `ItemSelector` / `Parameters`. `Map.Item` visible inside the iteration. Iteration events. Index-ordered output. Reject `DISTRIBUTED`. Fixture: the two-item Map in the conformance section.
-
-### PR 8 — Context object and intrinsic functions
-
-- **Title:** Phase 4c: context object and States intrinsic functions
-- **Components:** JSONPath evaluator, context construction, history parity pass
-- **Dependencies:** PR 7
-- **Description:** Full JSONPath context object. `RedriveCount` came later with redrive. The eighteen intrinsic contracts in this document, including `States.MathRandom(0, 10, 1)` = `5`, the `ArrayGetItem` bounds, `ArrayRange` fixtures, and `StringSplit("a--b", "-")` = `["a", "b"]`. `ArrayUnique(["b", "a", "b"])` is `["b", "a"]` and that order is not compared to the jar. History detail member names from the history table. This is the jar-shaped JSONPath release.
-
-### PR 9 — Activities
-
-- **Title:** Phase 5a: activity tasks
-- **Components:** Activity table, token table, Task handler, operation handlers `GetActivityTask`, `SendTaskSuccess`, `SendTaskFailure`, `SendTaskHeartbeat`
-- **Dependencies:** PR 5 (does not require Parallel or Map)
-- **Description:** `arn:aws:states:<region>:<account>:activity:<name>` schedules a token, parks the execution, and does not block the accept loop. `GetActivityTask` waits up to 60 seconds. Heartbeat and timeout use `States.Timeout`. `TimeoutSeconds` counts from when a worker takes the task, as the `activities` recording shows: AWS did not time out a task no worker took in five minutes. An untaken task waits for the execution deadline. History detail members: `activityScheduledEventDetails` (`input`, `resource`, `timeoutInSeconds`, `heartbeatInSeconds`), `activityStartedEventDetails.workerName`, succeeded `output`, failed `error` and `cause`, timed-out `error`. Then `TaskStateExited` on success. An activity state named in the mock file fails with `States.Runtime` and does not schedule. The jar `TaskTimedOut` message is `Task Timed Out: '<resource>'`, kept by `--compat=sfn-local`. The default profile uses the AWS message, as the error table says.
-
-### PR 10 — Callback tokens
-
-- **Title:** Phase 5b: waitForTaskToken
-- **Components:** Service invoker, token table, context object (`Task` added here; the rest of the context object is PR 8)
-- **Dependencies:** PR 8 and PR 9
-- **Description:** A STANDARD resource whose string ends in `.waitForTaskToken` suspends. When the service's endpoint is set, the task makes its call first, as AWS does, and `TaskSubmitted` carries the service's reply. A call that fails appends `TaskFailed` with the service's error and the token closes. With no endpoint nothing is called. The token is generated before `Parameters` interpolation and is visible as `$$.Task.Token`, so a caller's `Parameters` can copy it into the scheduled input. History, in order: `TaskStateEntered`, `TaskScheduled` (`parameters` is that effective input, plus `resource`, `resourceType`, `region`, `timeoutInSeconds`, `heartbeatInSeconds`), `TaskStarted`, `TaskSubmitted` with the reply, or `output` `""` when nothing was called, then the wait. The token is open before the call, so the service may answer it before the call returns. `SendTaskSuccess` appends `TaskSucceeded` and `TaskStateExited`. `SendTaskFailure` appends `TaskFailed`. Timeout appends `TaskTimedOut` with `States.Timeout`. `StopExecution` appends `ExecutionAborted`. A mock `Return` for this state completes through the mock path and does not wait. Tests of the wait read the token from `taskScheduledEventDetails.parameters`. Do not implement SQS.
-
-### PR 11 — `.sync` (optional, skippable)
-
-- **Title:** Phase 5c: .sync polling for an allow-listed integration
-- **Components:** Service invoker
-- **Dependencies:** PR 10, and only if an integration worth polling exists
-- **Description:** Do not start this PR until a specific integration is named. Default recommendation is to skip it. If it proceeds, `.sync` polls a describe operation against a configured endpoint until a terminal status, with the task timeout as the cap. `.sync:2` is out of scope unless the same PR's tests cover it.
-
-### PR 12 — JSONata evaluator and expression fields
-
-- **Title:** Phase 6a: JSONata 2.0.6 evaluator, Arguments, Output, Choice Condition
-- **Components:** Definition validator, JSONata evaluator, Pass/Choice/Wait/Succeed handlers
-- **Dependencies:** PR 8. The JSONPath release is green before this starts. PR 4 is not a sufficient dependency.
-- **Description:** Pin the engine. Accept `QueryLanguage` at the machine and the state. Mutual exclusion of field sets. `{% %}` detection, including strings nested in objects and arrays. The JSONata step list. `$states.input` and `$states.context`. No `Assign` yet. No `$eval`. The six functions are in this PR, with the contracts in the JSONata section. `$random` returns a number in `[0, 1)` and is not `States.MathRandom`. Record one seeded `$random` value from the pinned engine. Choice `Condition`. Explicit Succeed `Output` fixture. Omitted-Output table remains provisional for the omitted case. 1 second evaluation timeout. A failed `Arguments` expression has an entered event and no exited event. Undefined result is `States.QueryEvaluationError`, and Pass cannot catch it.
-
-### PR 13 — Variable store, Assign, scope
-
-- **Title:** Phase 6b: Assign snapshot, variable scopes, $states.result
-- **Components:** Variable store, JSONata evaluator, Task/Map/Parallel handlers, validator
-- **Dependencies:** PR 12 and PR 7
-- **Description:** Snapshot rule. The worked Store/Swap/After fixture and the negative `$nextX` fixture. Child scopes for inline Map and Parallel. The two-branch Parallel fixture, the Choice `outputValue` fixture, and the Map Catch `Assign` fixture. Choice-rule and Catch assignments count toward the scope they write to. Outer-name collision rejected at validation. Direct `$states.result` / `$states.errorOutput` references rejected at create time outside their legal fields. In JSONata 2.0.6 `$states["result"]` is a predicate. `$lookup($states, "result")` is a runtime `States.QueryEvaluationError` when the key is absent. Limits: 80-character names, Unicode identifier, 256 KiB, 256 KiB per Assign, 10 MiB per execution. `RedriveCount: 0` only on the JSONata context.
-
-### PR 14 — Map Items and JSONPath Assign
-
-- **Title:** Phase 6c: JSONata Map Items and JSONPath Assign
-- **Components:** Map handler, JSONPath evaluator, variable store
-- **Dependencies:** PR 13
-- **Description:** `Items` as an array or an expression that returns an array, including `[1, "{% 2 %}", 3]`. An object literal fails validation and an object result fails at runtime. That is the v1 oracle, not a deferred AWS check. JSONPath `Assign` with `key.$`, the per-type meaning of `$`, variable reads in Choice `Variable` and in `States.Format`, and the ban on variables in `ResultPath`. The Phase 6 JSONPath variable-read fixture, compared to AWS or a known-good LocalStack, not to the jar. This PR closes the JSONata release.
-
----
-
-## Revision note
-
-Revised after the design review. Control-plane rules, intrinsic contracts, Choice and Wait, the mock file, JSONata evaluation order, JSONPath variable reads, create-time ASL checks, PR 10, the scope fixtures, the rollup label, and history detail members were tightened. Phase 0b (+1–2 person-weeks) is the message-level validator pass and is outside the 1.5–2.5 and outside the 15–25. `ArrayUnique` order follows AWS and is excluded from the jar diff. `StringSplit` follows the jar. Language choice is still open.
-
-Revised again after the second review. `IsNull`, `IsPresent`, `IsNumeric`, `IsString`, `IsBoolean`, and `IsTimestamp` return whether the predicate equals the boolean operand, so `IsTimestamp: false` on a non-timestamp matches. Value comparators stay false on a wrong JSON type. `States.ALL` must be alone in `ErrorEquals` and the last Retry or Catch entry; that message is a phase 0b fixture. The rollup splits activities (after phase 3, +2–3) from callbacks (PR 10, after PR 8, inside that same range). Effort ranges are unchanged. Language choice is still open.

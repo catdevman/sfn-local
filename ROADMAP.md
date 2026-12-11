@@ -1,10 +1,10 @@
 # Roadmap: local Step Functions in Go
 
-Check a box when that item is true in the tree. Check a phase when every box under it is checked. Design notes under [Reference](#reference) stay as written. They are not tasks.
+Check a box when that item is true in the tree. Check a section when every box under it is checked. Design notes under [Reference](#reference) stay as written. They are not tasks.
 
 | | |
 |---|---|
-| Status | Phase 0, Phase 0b, Phase 1, Phase 2, Phase 3, Phase 4, Phase T, Phase V, Phase 5, Phase 6, Phase R, and Phase I checked. Create, describe, list, update, and delete work. Pass, Succeed, Fail, Choice, and Wait run. JSONPath paths and payload templates run. Mocked tasks and direct Lambda invokes run. Retry and Catch run. Create-time validator messages match the jar fixtures. Parallel, inline Map, and the eighteen intrinsic functions run. ValidateStateMachineDefinition, versions, and aliases work. `TestState` runs one state, including a JSONata Pass. Activities and `.waitForTaskToken` callbacks run. A timed-out `SendTask*` reports `Task Timed Out: '<resource>'`. JSONata, `$states`, and JSONPath `Assign` run. `RedriveExecution` resumes a failed Standard execution. Both context objects report `RedriveCount`. Optimized integrations run when their endpoint is set, including ECS `runTask.sync`, API Gateway, and Athena `startQueryExecution.sync`. Nested `.sync` and `.sync:2` run when `STEP_FUNCTIONS_ENDPOINT` is set. Customer-managed KMS and tracing stay deferred. Distributed Map runs, including Map Run redrive. |
+| Status | Create, describe, list, update, and delete work. Pass, Succeed, Fail, Choice, and Wait run. JSONPath paths and payload templates run. Mocked tasks and direct Lambda invokes run. Retry and Catch run. Create-time validator messages match the jar fixtures. Parallel, inline Map, and the eighteen intrinsic functions run. ValidateStateMachineDefinition, versions, and aliases work. `TestState` runs one state, including a JSONata Pass. Activities and `.waitForTaskToken` callbacks run. A timed-out `SendTask*` reports `Task Timed Out: '<resource>'`. JSONata, `$states`, and JSONPath `Assign` run. `RedriveExecution` resumes a failed Standard execution. Both context objects report `RedriveCount`. Optimized integrations run when their endpoint is set, including ECS `runTask.sync`, API Gateway, and Athena `startQueryExecution.sync`. Nested `.sync` and `.sync:2` run when `STEP_FUNCTIONS_ENDPOINT` is set. Customer-managed KMS and tracing stay deferred. Distributed Map runs, including Map Run redrive. |
 | Language | Go. This closes the open language question in [docs/spec.md](docs/spec.md). |
 | Wire contract | The vendored Smithy model, AWS JSON 1.0. A script pointed at this process keeps the same requests and parses the same responses. |
 | Execution contract | [docs/spec.md](docs/spec.md). JSONPath is checked against `amazon/aws-stepfunctions-local:2.0.0`. JSONata and variables follow the AWS pages named there. |
@@ -21,29 +21,27 @@ aws stepfunctions create-state-machine \
 
 SigV4 is not checked. Credentials in the client are ignored.
 
-Estimates are person-weeks for one engineer who knows Step Functions, including tests. A phase leaves a process that answers every modeled operation.
+Each section below is one area of the server.
 
-| Phase | Done when the boxes under it are checked | Weeks |
-|---|---|---|
-| [G](#x-phase-g--protocol-shell) | Every modeled call parses. Nothing executes yet. | 1.5–2.5 |
-| [0](#x-phase-0--control-plane) | Create, describe, list, update, and delete machines and activities. | 1.5–2.5 |
-| [0b](#x-phase-0b--validator-messages) | Create-time messages match the jar fixtures. Can land beside phase 1. | 1–2 |
-| [V](#x-phase-v--validate-versions-aliases) | `validate-state-machine-definition`, publish, and alias. | 1–2 |
-| [1](#x-phase-1--pass-succeed-fail) | Smallest useful runner. Pass, Succeed, Fail. | 1.5–2.5 |
-| [2](#x-phase-2--jsonpath-choice-wait) | JSONPath data flow, Choice, Wait. | 2–4 |
-| [3](#x-phase-3--mocks-lambda-retry-catch) | Mock file, one Lambda endpoint, Retry, Catch. | 2–3 |
-| [T](#x-phase-t--teststate) | `TestState` runs one state. Grows with later phases. | 1, then small |
-| [4](#x-phase-4--parallel-map-intrinsics) | Jar-shaped JSONPath runner. | 4–6 |
-| [5](#x-phase-5--activities-and-callbacks) | Activity workers after phase 3. Callbacks after phase 4. | 2–3 |
-| [6](#x-phase-6--jsonata-and-variables) | JSONata runner, then JSONPath `Assign`. | 4–7 |
-| [R](#x-phase-r--redrive) | `RedriveExecution` for a failed Standard execution. | 1–2 |
-| [I](#x-phase-i--service-integrations) | Optimized calls run when the endpoint is set. | unbounded |
-| [S](#phase-s--aws-sdk-integrations) | `aws-sdk:` actions run through the AWS SDK for Go v2 when the endpoint is set. | unbounded |
-| [D](#phase-d--distributed-map) | Distributed Map children run as executions. Map Run API. | 3–5 |
+| Section | Done when the boxes under it are checked |
+|---|---|
+| [Protocol shell](#x-protocol-shell) | Every modeled call parses. |
+| [Control plane](#x-control-plane) | Create, describe, list, update, and delete machines and activities. |
+| [Validator messages](#x-validator-messages) | Create-time messages match the jar fixtures. |
+| [Validate, versions, aliases](#x-validate-versions-aliases) | `validate-state-machine-definition`, publish, and alias. |
+| [Pass, Succeed, Fail](#x-pass-succeed-fail) | Executions start, run the simplest states, stop, and keep history. |
+| [JSONPath, Choice, Wait](#x-jsonpath-choice-wait) | JSONPath data flow, Choice, Wait. |
+| [Mocks, Lambda, Retry, Catch](#x-mocks-lambda-retry-catch) | Mock file, one Lambda endpoint, Retry, Catch. |
+| [TestState](#x-teststate) | `TestState` runs one state. |
+| [Parallel, Map, intrinsics](#x-parallel-map-intrinsics) | Jar-shaped JSONPath runner. |
+| [Activities and callbacks](#x-activities-and-callbacks) | Activity workers and `.waitForTaskToken`. |
+| [JSONata and variables](#x-jsonata-and-variables) | JSONata runner and JSONPath `Assign`. |
+| [Redrive](#x-redrive) | `RedriveExecution` for a failed Standard execution. |
+| [Service integrations](#x-service-integrations) | Optimized calls run when the endpoint is set. |
+| [aws-sdk integrations](#aws-sdk-integrations) | `aws-sdk:` actions run through the AWS SDK for Go v2 when the endpoint is set. |
+| [Distributed Map](#distributed-map) | Distributed Map children run as executions. Map Run API. |
 
-Cuts: G is the protocol-compatible process. G + 0 + 1 is the smallest useful runner. V on top of 0 is the definition check. Through 4 is the jar-shaped JSONPath runner. 6 on top of that is the JSONata runner. Phase 5 after 3 is activity workers.
-
-## [x] Phase G — protocol shell
+## [x] Protocol shell
 
 - [x] `go mod init github.com/catdevman/sfn-local` and the package layout in [Repository layout](#repository-layout).
 - [x] `cmd/genapi` reads `aws-spec/states-api/sfn-2016-11-23.json` and writes `internal/api/gen/`.
@@ -62,7 +60,7 @@ Cuts: G is the protocol-compatible process. G + 0 + 1 is the smallest useful run
 - [x] `//go:generate` in `internal/api/gen/doc.go` and `internal/asl/specgen/doc.go`. `go generate ./...` is the regenerate step, and CI fails when the tree is dirty.
 - [x] `cmd/sfnlocal` listens, parses the flag table in docs/spec.md, and adds `--compat`. Flags override environment. `-h` and `-v` exit 0. One version line on start. Banner prints port, account, region, and bind address. Help says the store is in memory and tells operators to bind `127.0.0.1` unless the port is published on purpose.
 - [x] HTTP adapter implements the [wire protocol](#wire-protocol). Generated `Validate` runs before the handler. A plain `error` from a handler becomes HTTP 500 `InternalFailure` with a body. The access log line is `<operation> => <payload>` and `[status] <operation> <= <response>`.
-- [x] `internal/api/surface.toml` has a row for all 37 operations. Phase G marks the whole set `deferred` except where a later box in this phase says otherwise. The classification test fails on a generated name with no row, and on `implemented` while the method is still `Unimplemented`.
+- [x] `internal/api/surface.toml` has a row for all 37 operations. The classification test fails on a generated name with no row, and on `implemented` while the method is still `Unimplemented`.
 - [x] `internal/asl/catalog.toml` classifies every generated ASL field, Appendix A code, and Appendix B name as `implemented` or `deferred`.
 - [x] `internal/asl/page-acks.toml` records the current SHA-256 of each behavior page in `aws-spec/page-watch.json`.
 - [x] `internal/invoke/allow.toml` classifies every service in `aws-spec/sdk-integrations.json` as `unsupported` or `endpoint`.
@@ -75,9 +73,7 @@ Cuts: G is the protocol-compatible process. G + 0 + 1 is the smallest useful run
 - [x] `aws stepfunctions list-state-machines --endpoint-url http://127.0.0.1:8083` returns a parsed response or a parsed modeled error.
 - [x] The same CLI check passes for a state-machine write, `ValidateStateMachineDefinition`, `TestState`, and `DescribeMapRun`. Deferred errors still print a code and a message.
 
-## [x] Phase 0 — control plane
-
-Depends on phase G. `QueryLanguage` and JSONata-only fields fail validation with `InvalidDefinition` / `SCHEMA_VALIDATION_FAILED` until phase 6.
+## [x] Control plane
 
 - [x] `internal/store`: in-memory state machines, activities, and tags. Definition text is stored as submitted.
 - [x] `internal/api/names.go`: jar invalid-name pattern, path-capable role ARN pattern, and the ARN shapes in docs/spec.md. Smithy `Name` is only length 1..80, so this pattern stays handwritten.
@@ -92,13 +88,11 @@ Depends on phase G. `QueryLanguage` and JSONata-only fields fail validation with
 - [x] Tags: `TagResource`, `UntagResource`, `ListTagsForResource` on a state-machine ARN or an activity ARN. At most 50. Key 1..128, value 0..256.
 - [x] ASL validator uses the generated field matrix for the JSONPath generation. Unknown fields are `SCHEMA_VALIDATION_FAILED`.
 - [x] Logging configuration is validated and stored. Nothing is written to disk. A null level is stored as `OFF`.
-- [x] `encryptionConfiguration` and `tracingConfiguration` return a modeled error that names the field. They are not ignored. `publish` is phase V.
-- [x] Execution operations stayed deferred through the control plane. `StartExecution` idempotency is specified and tested in phase 1.
+- [x] `encryptionConfiguration` and `tracingConfiguration` return a modeled error that names the field. They are not ignored. `publish` is under [Validate, versions, aliases](#x-validate-versions-aliases).
+- [x] Execution operations stayed deferred through the control plane. `StartExecution` idempotency is under [Pass, Succeed, Fail](#x-pass-succeed-fail).
 - [x] Tests: Create response shape, duplicate name, bad definition, deleting status, role path `role/service-role/MyRole`.
 
-## [x] Phase 0b — validator messages
-
-Depends on phase 0. Phase 1 does not wait on this.
+## [x] Validator messages
 
 - [x] EXPRESS rejects an activity ARN, a resource ending in `.sync`, and a resource ending in `.waitForTaskToken`, including the trailing space on the callback sentence.
 - [x] `Parameters` is required for the registered `arn:aws:states:::` connectors the jar fixtures list.
@@ -108,9 +102,9 @@ Depends on phase 0. Phase 1 does not wait on this.
 - [x] `States.ALL` is alone in `ErrorEquals` and that Retry or Catch object is the last entry. Message `States.ALL must appear alone and at end of list`.
 - [x] Tag length failures use `Member must have length less than or equal to 80` in `--compat=sfn-local`.
 
-## [x] Phase V — validate, versions, aliases
+## [x] Validate, versions, aliases
 
-Depends on phase 0. The validator already exists. These operations replace their deferred rows.
+These operations replace their deferred rows.
 
 - [x] `ValidateStateMachineDefinition` returns diagnostics in the generated output shape.
 - [x] `PublishStateMachineVersion`, `ListStateMachineVersions`, `DeleteStateMachineVersion`.
@@ -119,9 +113,7 @@ Depends on phase 0. The validator already exists. These operations replace their
 - [x] `StartExecution` and `StartSyncExecution` accept a version ARN and an alias ARN.
 - [x] Customer-managed KMS and tracing stay `deferred` and return a modeled error. The server does not call KMS.
 
-## [x] Phase 1 — Pass, Succeed, Fail
-
-Depends on phase 0. This is the smallest useful runner together with G and 0.
+## [x] Pass, Succeed, Fail
 
 - [x] `internal/exec`: the accept loop never runs a state. One execution is one sequential loop on a worker. Stop cancels that worker.
 - [x] `internal/store` executions and history. An execution stores the definition text it started with. A later update does not change it. History id starts at 1. `previousEventId` chains from 0 on `ExecutionStarted`. Cap 25000 events.
@@ -139,20 +131,18 @@ Depends on phase 0. This is the smallest useful runner together with G and 0.
 - [x] Fixtures from docs/spec.md: Pass literal Result, Fail, and Stop. Jar oracle compares status, output JSON, and event types when Docker is present.
 - [x] A running STANDARD execution keeps a `DELETING` machine alive. An in-flight EXPRESS execution does not. The running execution fails at the next state boundary with `States.Runtime`.
 
-## [x] Phase 2 — JSONPath, Choice, Wait
+## [x] JSONPath, Choice, Wait
 
-Depends on phase 1. No variable writes. A `$name` that is not `$.` or `$$` fails with a clear error.
+Variable writes and reads are under [JSONata and variables](#x-jsonata-and-variables).
 
-- [x] `internal/jsonpath` behind a small interface. Reference paths and payload templates. Phase 2 fixtures are the acceptance test for the library.
+- [x] `internal/jsonpath` behind a small interface. Reference paths and payload templates. This section's fixtures are the acceptance test for the library.
 - [x] `InputPath`, `Parameters` with `.$` keys, `ResultPath`, `OutputPath`. `null` paths behave as docs/spec.md says. 262144-byte caps on parameters and state output.
 - [x] Minimal context object: `Execution`, `State`, `StateMachine`. `$$` reads it.
 - [x] Choice comparators, including `StringMatches` and the six `Is*` tests. `Is*` result equals the boolean operand. A wrong JSON type is a failed comparison for value comparators. `And`, `Or`, and `Not` short-circuit.
 - [x] Wait. `Seconds` is multiplied by 1000 before scaling. The scale multiply is float32, then cast toward zero. A negative `WAIT_TIME_SCALE` is stored as its absolute value. Retry sleep is not scaled.
 - [x] Fixtures: Choice, type mismatch, `IsTimestamp` false, `And` short-circuit, Parameters `.$`, Wait scale, `InputPath` null, `ResultPath` null, `OutputPath` null.
 
-## [x] Phase 3 — mocks, Lambda, Retry, Catch
-
-Depends on phase 2.
+## [x] Mocks, Lambda, Retry, Catch
 
 - [x] `internal/mock`. `SFN_MOCK_CONFIG`, default `./MockConfigFile.json`, cap 1_000_000 bytes, reload when the SHA-256 changes.
 - [x] Test name is the suffix after one `#` on `stateMachineArn`. More than one `#` is HTTP 400 `InvalidArn`. A missing file or unknown test is HTTP 400 `InvalidDefinition`.
@@ -165,19 +155,17 @@ Depends on phase 2.
 - [x] Task timeout.
 - [x] Fixtures: RetryOnce and Catch from docs/spec.md.
 
-## [x] Phase T — TestState
-
-Depends on phase 1. Widen it as phases 2, 3, and 6 add state types. The operation is registered in phase G and becomes real here.
+## [x] TestState
 
 - [x] `TestState` runs one state through the same state handlers as an execution.
-- [x] The first cut supports Pass, Succeed, Fail, and the Choice and Wait behavior phase 2 has.
-- [x] Mocked Task and Lambda Invoke work once phase 3 has landed.
-- [x] JSONata states work once phase 6 has landed.
+- [x] The first cut supports Pass, Succeed, Fail, Choice, and Wait.
+- [x] Mocked Task and Lambda Invoke work.
+- [x] JSONata states work.
 - [x] `surface.toml` marks `TestState` `implemented` for the state types the current binary runs, and the handler returns a modeled error for a state type the binary does not run yet.
 
-## [x] Phase 4 — Parallel, Map, intrinsics
+## [x] Parallel, Map, intrinsics
 
-Depends on phase 3. This is the jar-shaped JSONPath release. JSONPath `Assign` stays in phase 6.
+This is the jar-shaped JSONPath runner. JSONPath `Assign` is under [JSONata and variables](#x-jsonata-and-variables).
 
 - [x] Parallel. Concurrent branches, result array in declaration order, cancel siblings on failure. Events `ParallelStateStarted`, `ParallelStateSucceeded`, `ParallelStateFailed`, `ParallelStateExited`. A Catch on Parallel writes `ParallelStateExited`.
 - [x] History for Parallel is compared as a multiset plus the ordering constraints in docs/spec.md.
@@ -205,9 +193,7 @@ Depends on phase 3. This is the jar-shaped JSONPath release. JSONPath `Assign` s
   - [x] `States.StringSplit` as a character set
   - [x] `States.UUID` checked for shape only
 
-## [x] Phase 5 — activities and callbacks
-
-`GetActivityTask` and `SendTask*` depend on phase 3. `.waitForTaskToken` depends on phase 4 and on this phase.
+## [x] Activities and callbacks
 
 - [x] Activity resource `arn:aws:states:<region>:<account>:activity:<name>` schedules a token and parks that execution.
 - [x] `GetActivityTask` waits up to 60 seconds and returns `{}` when none arrives. The wait does not stall other connections.
@@ -220,9 +206,7 @@ Depends on phase 3. This is the jar-shaped JSONPath release. JSONPath `Assign` s
 - [x] A mock `Return` for a callback state completes through the mock path.
 - [x] `.sync` and `.sync:2` on `arn:aws:states:::states:startExecution` poll `DescribeExecution` when `STEP_FUNCTIONS_ENDPOINT` is set. `.sync` returns the describe document. `.sync:2` returns the nested output. A failed start appends `TaskSubmitFailed`.
 
-## [x] Phase 6 — JSONata and variables
-
-Depends on phase 4 for the context object, and on phase 4's Map for the scope fixtures. The JSONPath release is green before this starts.
+## [x] JSONata and variables
 
 - [x] The language reference stays `jsonata-js` 2.0.6 at commit `6f1fc886aa1e3e6bdbfffcdd80e63ede1d7d6b6b` under `aws-spec/jsonata/2.0.6/` (MIT). The runtime is `github.com/recolabs/gnata` v0.6.2. It is not a vendored JavaScript file and not goja. `?:` and `??` are rejected at validation because gnata accepts those 2.1 operators.
 - [x] `internal/jsonata` evaluates through gnata behind `Expr.Eval`. The input document is separate from bindings, so a binding does not hide an input field. One-second interrupt. Evaluator memory cap starts at 32 MiB. No host function reads the environment, opens a file, or fetches a URL. `$eval` returns an error.
@@ -250,21 +234,19 @@ Depends on phase 4 for the context object, and on phase 4's Map for the scope fi
 - [x] JSONPath variable-read fixture from docs/spec.md, output `{"label":"id=A"}`. No live AWS or LocalStack run was available. The jar rejects `Assign`, so this fixture is not compared to 2.0.0. A later live run wins if it disagrees.
 - [x] `catalog.toml` marks the JSONata fields `implemented`.
 
-## [x] Phase R — redrive
-
-Depends on phase 1 history, and on phase 6 for the JSONata context count.
+## [x] Redrive
 
 - [x] `RedriveExecution` resumes a failed Standard execution from the history this server stored. The resume point is the outermost state that was entered and not exited. States that already exited are not run again.
 - [x] `RedriveCount` on the JSONata context is the real count.
 - [x] `RedriveCount`, `0` before a redrive, and `RedriveTime` after one, on the JSONPath context. `--compat=sfn-local` leaves both off, as the jar does.
 - [x] A redrive of an execution that cannot be redriven returns the modeled `ExecutionNotRedrivable`.
 
-## [x] Phase I — service integrations
+## [x] Service integrations
 
 The endpoint flag gates each integration. An empty endpoint is an unsupported resource. `internal/invoke/allow.toml` has no row for these optimized resources, and AWS Lambda Core stays unsupported. `.sync` and `.sync:2` run only for nested `states:startExecution`.
 
 - [x] `arn:aws:states:::lambda:invoke` returns `{StatusCode, Payload}`. A direct function ARN still returns the raw payload.
-- [x] SQS `sendMessage`, SNS `publish`, DynamoDB `getItem`, `putItem`, `updateItem`, and `deleteItem`, and EventBridge `putEvents` run through the Phase S clients. Errors are `<Service>.<Code>Exception`.
+- [x] SQS `sendMessage`, SNS `publish`, DynamoDB `getItem`, `putItem`, `updateItem`, and `deleteItem`, and EventBridge `putEvents` run through the [aws-sdk](#aws-sdk-integrations) clients. Errors are `<Service>.<Code>Exception`.
 - [x] Nested Step Functions `startExecution` posts JSON 1.0 to `STEP_FUNCTIONS_ENDPOINT`.
 - [x] `.sync` and `.sync:2` on `arn:aws:states:::states:startExecution` poll `DescribeExecution`. `.sync` returns the describe document. `.sync:2` returns the nested output. A failed start appends `TaskSubmitFailed`.
 - [x] ECS `runTask`, `.sync`, and `.waitForTaskToken` through an `aws-sdk:ecs` client. `.sync` polls `DescribeTasks` until the task stops, fails on a non-zero exit, and stops the task on abort. `Failures` is `AmazonECS.Unknown` outside request-response.
@@ -277,7 +259,7 @@ These stay deferred for the life of this plan.
 
 - Batch, Glue, SageMaker, EKS, DataBrew, and EMR on EKS
 
-## Phase S — aws-sdk integrations
+## aws-sdk integrations
 
 `arn:aws:states:::aws-sdk:<service>:<action>` runs through the AWS SDK for Go v2. Each service is a hand-written table from action to client method. A service runs only when `AWS_ENDPOINT_URL_<SERVICE>` or `AWS_ENDPOINT_URL` is set.
 
@@ -285,7 +267,7 @@ These stay deferred for the life of this plan.
 - [x] `internal/invoke/operations.toml` from `cmd/genops`, kept current by `TestGenerateClean` and checked by `TestOperations`.
 - [x] S3: 25 operations, with `getObject` and `putObject` bodies as strings.
 - [x] DynamoDB: 23 operations, with a codec for `AttributeValue`. Parameter names match exactly at every depth.
-- [x] SQS, SNS, and EventBridge as `aws-sdk:` services. The Phase I DynamoDB, SQS, SNS, and EventBridge resources run through the same clients.
+- [x] SQS, SNS, and EventBridge as `aws-sdk:` services. The optimized DynamoDB, SQS, SNS, and EventBridge resources run through the same clients.
 - [x] Lambda (30 operations, `invoke` payloads as strings), Secrets Manager (all 23), SSM (Parameter Store, Run Command, and tags), and Step Functions (all 37, which can call this server).
 - [x] ECS: 17 operations for clusters, tasks, task definitions, and tags.
 - [x] Athena: 26 operations for queries, named queries, workgroups, catalogs, and tags.
@@ -299,7 +281,7 @@ These stay deferred for the life of this plan.
 - [ ] Record Athena.
 - [x] HTTP Task `http:invoke` through EventBridge connections, from a connections file or from EventBridge and Secrets Manager, with OAuth client-credentials tokens. The `http-invoke` scenario and `connections.json` record the request Step Functions sends, the result and error names, and each connection's secret. Every difference is fixed, except two kept on purpose: query parameters and form fields are sorted by key, and `http://` endpoints are allowed.
 
-## Phase D — Distributed Map
+## Distributed Map
 
 `ProcessorConfig.Mode` `DISTRIBUTED` runs each item, or each batch, as a child execution in the store. docs/spec.md has the rules.
 
@@ -316,14 +298,14 @@ These stay deferred for the life of this plan.
 
 ## Standing CI
 
-These boxes are part of phase G's test harness, then stay green. Check them when the suite exists, and leave them checked.
+Check these boxes when the suite exists, and leave them checked.
 
 - [x] Generator freshness: `go generate ./...` leaves a clean tree.
 - [x] Surface classification: every generated operation, member, and error is `implemented` or `deferred`.
 - [x] ASL catalog: every generated field, Appendix A code, and Appendix B name is classified, and `genasl` found both field tables.
 - [x] Page acks: every behavior-page hash in `page-watch.json` matches `page-acks.toml`.
 - [x] Protocol golden: each implemented operation has one HTTP request and response covering the target header, member names, a numeric timestamp, and error `__type` plus status.
-- [x] Spec fixtures: the acceptance fixtures in docs/spec.md for the phases that have landed. Recorded JSON. No AWS account.
+- [x] Spec fixtures: the acceptance fixtures in docs/spec.md, grouped by the checked section they belong to. Recorded JSON. No AWS account.
 - [x] AWS Emulator: when `aws-emulator` is installed, `TestAWSEmulator` runs ECS, API Gateway, Athena, and `aws-sdk:sfn` against it, configured through the emulator's Getting Started environment. It skips with a loud message otherwise.
 - [x] Jar oracle: when Docker is present, compare status, output JSON, and history event types with `amazon/aws-stepfunctions-local:2.0.0`. Developer CI may skip with a loud message. The release pipeline may not skip quietly.
 - [x] JSONata pin: `upstream.json` stays commit `6f1fc886aa1e3e6bdbfffcdd80e63ede1d7d6b6b`, the runtime is gnata, the Assign example passes, the negative `$nextX` example passes, and `$eval` is absent.
@@ -331,7 +313,7 @@ These boxes are part of phase G's test harness, then stay green. Check them when
 
 ## When AWS publishes a change
 
-The daily sync opens one pull request. Most days it prints `no file changes`. On a real change, do these in order and check them on that pull request. They are not part of the phase list above.
+The daily sync opens one pull request. Most days it prints `no file changes`. On a real change, do these in order and check them on that pull request. They are not part of the sections above.
 
 1. Read the generated diff. That diff is the API diff.
 2. Add a `surface.toml`, `catalog.toml`, or `page-acks.toml` row. `deferred` is a complete answer when this server will not perform that behavior.
@@ -496,7 +478,7 @@ status = "deferred"
 reason = "KMS encryption is not performed. The public profile rejects a customer-managed key."
 ```
 
-`local_runtime_hint` comes from `aws-spec/tools/sync_aws_spec.py`. CI fails while a behavior page's hash differs from `page-acks.toml`. Documentation-only rows and `unclassified` rows are listed in the pull request and do not fail CI. A new SDK service name gets an `allow.toml` row. The Phase I handlers call the endpoint the operator configured. An empty endpoint does not call the network.
+`local_runtime_hint` comes from `aws-spec/tools/sync_aws_spec.py`. CI fails while a behavior page's hash differs from `page-acks.toml`. Documentation-only rows and `unclassified` rows are listed in the pull request and do not fail CI. A new SDK service name gets an `allow.toml` row. The optimized integration handlers call the endpoint the operator configured. An empty endpoint does not call the network.
 
 The intrinsic algorithms stay in docs/spec.md. The generated Appendix B list is the inventory. Extra validator rules stay handwritten: `States.ALL` placement, EXPRESS resource bans, logging-configuration shape, reachable states, and mutual exclusion of JSONPath and JSONata fields.
 
@@ -513,7 +495,7 @@ docs/spec.md's security section is the requirement. Generation adds these:
 
 - Persistence, clustering, and durability across process exit.
 - SigV4 verification.
-- A reflective AWS SDK. Phase S tables are written by hand.
+- A reflective AWS SDK. The `aws-sdk:` tables are written by hand.
 - CloudWatch log delivery, X-Ray, and `traceHeader`.
 - LocalStack's CLI, gateway, and configuration file.
 - An interpreter generated from the prose of spec.html.
