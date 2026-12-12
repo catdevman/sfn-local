@@ -95,13 +95,13 @@
     {
       "change": "New feature",
       "date": "November 26, 2023",
-      "description": "Step Functions now lets you directly invoke public HTTPS endpoints and test individual states using a new Test State API. For more information, see:+  [Call HTTPS APIs in Step Functions workflows](call-https-apis.md)\n+  [Testing state machines with TestState API](test-state-isolation.md)",
+      "description": "Step Functions now lets you directly invoke public HTTPS endpoints and test individual states using a new Test State API. For more information, see:\n+  [Call HTTPS APIs in Step Functions workflows](call-https-apis.md)\n+  [Testing state machines with TestState API](test-state-isolation.md)",
       "local_runtime_hint": "behavior"
     },
     {
       "change": "New feature",
       "date": "November 26, 2023",
-      "description": "Step Functions now integrates with Amazon Bedrock. For more information, see the following topics: +  [Invoke and customize Amazon Bedrock models with Step Functions](connect-bedrock.md)\n+  [IAM permissions for Amazon Bedrock](connect-bedrock.md#bedrock-iam)\n+  [Perform AI prompt-chaining with Amazon Bedrock](sample-bedrock-prompt-chaining.md)\n+  [Integrating services with Step Functions](integrate-services.md)",
+      "description": "Step Functions now integrates with Amazon Bedrock. For more information, see the following topics:\n+  [Invoke and customize Amazon Bedrock models with Step Functions](connect-bedrock.md)\n+  [IAM permissions for Amazon Bedrock](connect-bedrock.md#bedrock-iam)\n+  [Perform AI prompt-chaining with Amazon Bedrock](sample-bedrock-prompt-chaining.md)\n+  [Integrating services with Step Functions](integrate-services.md)",
       "local_runtime_hint": "unclassified"
     },
     {
@@ -119,7 +119,7 @@
     {
       "change": "New feature",
       "date": "October 12, 2023",
-      "description": "Step Functions now integrates with Amazon EMR Serverless. For more information, see the following topics: +  [Create and manage Amazon EMR Serverless applications with Step Functions](connect-emr-serverless.md)\n+  [Run an EMR Serverless job](sample-emr-serverless-job.md)\n+  [Integrating services with Step Functions](integrate-optimized.md)\n+  [Integrating services with Step Functions](integrate-services.md)",
+      "description": "Step Functions now integrates with Amazon EMR Serverless. For more information, see the following topics:\n+  [Create and manage Amazon EMR Serverless applications with Step Functions](connect-emr-serverless.md)\n+  [Run an EMR Serverless job](sample-emr-serverless-job.md)\n+  [Integrating services with Step Functions](integrate-optimized.md)\n+  [Integrating services with Step Functions](integrate-services.md)",
       "local_runtime_hint": "unclassified"
     },
     {
@@ -161,7 +161,7 @@
     {
       "change": "Documentation-only update",
       "date": "July 17, 2023",
-      "description": "Step Functions has added two new sample projects that demonstrate the following common use cases for the Distributed Map state: +  [Processing a CSV file](sample-dist-map-csv-process.md)\n+  [Processing data in an Amazon S3 bucket](sample-dist-map-s3data-process.md)",
+      "description": "Step Functions has added two new sample projects that demonstrate the following common use cases for the Distributed Map state:\n+  [Processing a CSV file](sample-dist-map-csv-process.md)\n+  [Processing data in an Amazon S3 bucket](sample-dist-map-s3data-process.md)",
       "local_runtime_hint": "docs"
     },
     {
@@ -173,7 +173,7 @@
     {
       "change": "Documentation-only update",
       "date": "June 26, 2023",
-      "description": "Updated the following procedures to match changes to the Amazon EventBridge interface.+  [Automate event delivery](eventbridge-integration.md)\n+  [Starting a Step Functions workflow in response to events](tutorial-cloudwatch-events-s3.md)",
+      "description": "Updated the following procedures to match changes to the Amazon EventBridge interface.\n+  [Automate event delivery](eventbridge-integration.md)\n+  [Starting a Step Functions workflow in response to events](tutorial-cloudwatch-events-s3.md)",
       "local_runtime_hint": "docs"
     },
     {
@@ -281,13 +281,13 @@
     {
       "change": "New feature",
       "date": "November 18, 2022",
-      "description": "Step Functions now supports access to cross-account AWS resources configured in other accounts. For more information, see +  [Accessing resources in other AWS accounts in Step Functions](concepts-access-cross-acct-resources.md)\n+  [Accessing cross-account AWS resources in Step Functions](tutorial-access-cross-acct-resources.md)\n+  [Task state](state-task.md#task-cred-field)",
+      "description": "Step Functions now supports access to cross-account AWS resources configured in other accounts. For more information, see\n+  [Accessing resources in other AWS accounts in Step Functions](concepts-access-cross-acct-resources.md)\n+  [Accessing cross-account AWS resources in Step Functions](tutorial-access-cross-acct-resources.md)\n+  [Task state](state-task.md#task-cred-field)",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "Update",
       "date": "October 18, 2022",
-      "description": "Step Functions now provides a new console experience for viewing and debugging Express workflow executions. For more information see:+  [Standard and Express console experience differences](concepts-view-execution-details.md#console-exp-differences)\n+  [Viewing execution details in the Step Functions console](concepts-view-execution-details.md)",
+      "description": "Step Functions now provides a new console experience for viewing and debugging Express workflow executions. For more information see:\n+  [Standard and Express console experience differences](concepts-view-execution-details.md#console-exp-differences)\n+  [Viewing execution details in the Step Functions console](concepts-view-execution-details.md)",
       "local_runtime_hint": "unclassified"
     },
     {
@@ -305,7 +305,7 @@
     {
       "change": "Update",
       "date": "August 31, 2022",
-      "description": "Step Functions adds support for 14 new intrinsic functions for performing data processing tasks, such as array manipulations, data encoding and decoding, hash calculations, JSON data manipulation, math function operations, and unique identifier generation. Documentation-only update: Grouped all the existing and newly introduced intrinsic functions into the following categories based on the type of data processing task they help you perform: +  [Intrinsics for arrays](intrinsic-functions.md#asl-intrsc-func-arrays)\n+  [Intrinsics for data encoding and decoding](intrinsic-functions.md#asl-intrsc-func-data-encode-decode)\n+  [Intrinsic for hash calculation](intrinsic-functions.md#asl-intrsc-func-hash-calc)\n+  [Intrinsics for JSON data manipulation](intrinsic-functions.md#asl-intrsc-func-json-manipulate)\n+  [Intrinsics for Math operations](intrinsic-functions.md#asl-intrsc-func-math-operation)\n+  [Intrinsic for String operation](intrinsic-functions.md#asl-intrsc-func-string-operation)\n+  [Intrinsic for unique identifier generation](intrinsic-functions.md#asl-intrsc-func-uuid-generate)\n+  [Intrinsic for generic operation](intrinsic-functions.md#asl-intrsc-func-generic)\nFor more information, see [Intrinsic functions for JSONPath states in Step Functions](intrinsic-functions.md).",
+      "description": "Step Functions adds support for 14 new intrinsic functions for performing data processing tasks, such as array manipulations, data encoding and decoding, hash calculations, JSON data manipulation, math function operations, and unique identifier generation. Documentation-only update: Grouped all the existing and newly introduced intrinsic functions into the following categories based on the type of data processing task they help you perform:\n+  [Intrinsics for arrays](intrinsic-functions.md#asl-intrsc-func-arrays)\n+  [Intrinsics for data encoding and decoding](intrinsic-functions.md#asl-intrsc-func-data-encode-decode)\n+  [Intrinsic for hash calculation](intrinsic-functions.md#asl-intrsc-func-hash-calc)\n+  [Intrinsics for JSON data manipulation](intrinsic-functions.md#asl-intrsc-func-json-manipulate)\n+  [Intrinsics for Math operations](intrinsic-functions.md#asl-intrsc-func-math-operation)\n+  [Intrinsic for String operation](intrinsic-functions.md#asl-intrsc-func-string-operation)\n+  [Intrinsic for unique identifier generation](intrinsic-functions.md#asl-intrsc-func-uuid-generate)\n+  [Intrinsic for generic operation](intrinsic-functions.md#asl-intrsc-func-generic)\nFor more information, see [Intrinsic functions for JSONPath states in Step Functions](intrinsic-functions.md).",
       "local_runtime_hint": "behavior"
     },
     {
@@ -329,13 +329,13 @@
     {
       "change": "Update",
       "date": "May 09, 2022",
-      "description": "Step Functions console enhancements The console now features a redesigned **Execution Details** page that includes the following enhancements:  +  Ability to identify the reason for a failed execution at a glance.\n+  Two new modes of visualizations for your state machine – **Table view** and **Event view**. These views also provide you the ability to apply filters to only view the information of interest. In addition, you can sort the **Event view** contents based on the event timestamps.\n+  Switch between the different iterations of `Map` state in the **Graph view** mode using a dropdown list or in the **Table view** mode's tree view for `Map` states.\n+  View in-depth information about each state in the workflow, including the complete input and output data transfer path and retry attempts for `Task` or `Parallel` states.\n+  Miscellaneous enhancements including the option to copy the state machine's execution Amazon Resource Name, view the count of total state machine transitions, and export the execution details in JSON format.   Documentation-only updates Added a new topic to explain the various types of information displayed in the **Execution Details** page. Also, added a tutorial to show how to examine this information. For more information, see:  +  [Viewing execution details in the Step Functions console](concepts-view-execution-details.md)\n+  [Examining state machine executions in Step Functions](debug-sm-exec-using-ui.md)",
+      "description": "Step Functions console enhancements The console now features a redesigned **Execution Details** page that includes the following enhancements:\n+  Ability to identify the reason for a failed execution at a glance.\n+  Two new modes of visualizations for your state machine – **Table view** and **Event view**. These views also provide you the ability to apply filters to only view the information of interest. In addition, you can sort the **Event view** contents based on the event timestamps.\n+  Switch between the different iterations of `Map` state in the **Graph view** mode using a dropdown list or in the **Table view** mode's tree view for `Map` states.\n+  View in-depth information about each state in the workflow, including the complete input and output data transfer path and retry attempts for `Task` or `Parallel` states.\n+  Miscellaneous enhancements including the option to copy the state machine's execution Amazon Resource Name, view the count of total state machine transitions, and export the execution details in JSON format.\n  Documentation-only updates Added a new topic to explain the various types of information displayed in the **Execution Details** page. Also, added a tutorial to show how to examine this information. For more information, see:\n+  [Viewing execution details in the Step Functions console](concepts-view-execution-details.md)\n+  [Examining state machine executions in Step Functions](debug-sm-exec-using-ui.md)",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "Update",
       "date": "May 02, 2022",
-      "description": "Step Functions now provides a workaround to prevent the confused deputy security issue, which arises when an entity (a service or an account) is coerced by a different entity to perform an action. For more information, see:+  [Prevent cross-service confused deputy issue](procedure-create-iam-role.md#prevent-cross-service-confused-deputy)",
+      "description": "Step Functions now provides a workaround to prevent the confused deputy security issue, which arises when an entity (a service or an account) is coerced by a different entity to perform an action. For more information, see:\n+  [Prevent cross-service confused deputy issue](procedure-create-iam-role.md#prevent-cross-service-confused-deputy)",
       "local_runtime_hint": "unclassified"
     },
     {
@@ -347,151 +347,151 @@
     {
       "change": "New feature",
       "date": "January 28, 2022",
-      "description": "Step Functions Local now supports AWS SDK integration and mocking of service integrations. For more information, see:+  [Using mocked service integrations for testing in Step Functions Local](sfn-local-test-sm-exec.md)",
+      "description": "Step Functions Local now supports AWS SDK integration and mocking of service integrations. For more information, see:\n+  [Using mocked service integrations for testing in Step Functions Local](sfn-local-test-sm-exec.md)",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "New feature",
       "date": "December 10, 2021",
-      "description": "AWS Step Functions now supports creating an Amazon API Gateway REST API with synchronous express state machine as backend integration using the AWS Cloud Development Kit (AWS CDK). For more information, see:+  [Using AWS CDK to create an Express workflow in Step Functions](tutorial-step-functions-rest-api-integration-cdk.md)",
+      "description": "AWS Step Functions now supports creating an Amazon API Gateway REST API with synchronous express state machine as backend integration using the AWS Cloud Development Kit (AWS CDK). For more information, see:\n+  [Using AWS CDK to create an Express workflow in Step Functions](tutorial-step-functions-rest-api-integration-cdk.md)",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "Update",
       "date": "November 22, 2021",
-      "description": "Step Functions has added three new sample projects that demonstrate the integration of Step Functions and Amazon Athena's upgraded console. For more information, see:+  [Execute queries in sequence and parallel using Athena](run-multiple-queries.md)\n+  [Query large datasets using an AWS Glue crawler](sample-query-large-datasets.md)\n+  [Keep data in a target table updated with AWS Glue and Athena](sample-keep-data-updated.md)",
+      "description": "Step Functions has added three new sample projects that demonstrate the integration of Step Functions and Amazon Athena's upgraded console. For more information, see:\n+  [Execute queries in sequence and parallel using Athena](run-multiple-queries.md)\n+  [Query large datasets using an AWS Glue crawler](sample-query-large-datasets.md)\n+  [Keep data in a target table updated with AWS Glue and Athena](sample-keep-data-updated.md)",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "New feature",
       "date": "November 15, 2021",
-      "description": "Step Functions has added Amazon VPC endpoints support for Synchronous Express Workflows. For more information, see:+  [Creating Amazon VPC endpoints for Step Functions](vpc-endpoints.md)",
+      "description": "Step Functions has added Amazon VPC endpoints support for Synchronous Express Workflows. For more information, see:\n+  [Creating Amazon VPC endpoints for Step Functions](vpc-endpoints.md)",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "Update",
       "date": "October 14, 2021",
-      "description": "AWS Step Functions has added three new sample projects that demonstrate how to use the Step Functions AWS Batch integration. For more information, see:+  [Fan out batch jobs with Map state](sample-batch-fan-out.md)\n+  [Run an AWS Batch job with Lambda](sample-batch-lambda.md)\n+  [Manage a batch job with AWS Batch and Amazon SNS](batch-job-notification.md)",
+      "description": "AWS Step Functions has added three new sample projects that demonstrate how to use the Step Functions AWS Batch integration. For more information, see:\n+  [Fan out batch jobs with Map state](sample-batch-fan-out.md)\n+  [Run an AWS Batch job with Lambda](sample-batch-lambda.md)\n+  [Manage a batch job with AWS Batch and Amazon SNS](batch-job-notification.md)",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "New feature",
       "date": "September 30, 2021",
-      "description": "AWS Step Functions has added AWS SDK integrations, letting you use the API actions for all of the more than two hundred AWS services. For more information, see:+  [Learning to use AWS service SDK integrations in Step Functions](supported-services-awssdk.md)\n+   [Gather Amazon S3 bucket info using AWS SDK service integrations](tutorial-gather-s3-info.md)",
+      "description": "AWS Step Functions has added AWS SDK integrations, letting you use the API actions for all of the more than two hundred AWS services. For more information, see:\n+  [Learning to use AWS service SDK integrations in Step Functions](supported-services-awssdk.md)\n+   [Gather Amazon S3 bucket info using AWS SDK service integrations](tutorial-gather-s3-info.md)",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "New feature",
       "date": "June 17, 2021",
-      "description": "AWS Step Functions has added a visual workflow designer, the AWS Step Functions Workflow Studio. For more information, see:+  [Developing workflows in Step Functions Workflow Studio](workflow-studio.md)",
+      "description": "AWS Step Functions has added a visual workflow designer, the AWS Step Functions Workflow Studio. For more information, see:\n+  [Developing workflows in Step Functions Workflow Studio](workflow-studio.md)",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "Update",
       "date": "June 4, 2021",
-      "description": "AWS Step Functions has added four new APIs, `StartBuildBatch`, `StopBuildBatch`, `RetryBuildBatch` and `DeleteBuildBatch`, to the CodeBuild integration. For more information, see:+  [Manage AWS CodeBuild builds with Step Functions](connect-codebuild.md)",
+      "description": "AWS Step Functions has added four new APIs, `StartBuildBatch`, `StopBuildBatch`, `RetryBuildBatch` and `DeleteBuildBatch`, to the CodeBuild integration. For more information, see:\n+  [Manage AWS CodeBuild builds with Step Functions](connect-codebuild.md)",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "New feature",
       "date": "May 14, 2021",
-      "description": "AWS Step Functions now integrates with Amazon EventBridge. For more information, see:+  [Add EventBridge events with Step Functions](connect-eventbridge.md)\n+  IAM policies for Step Functions and [IAM policies for calling EventBridge](connect-eventbridge.md#eventbridge-iam)\n+  A sample project that shows how to [Send a custom event to an EventBridge event bus](sample-eventbridge-custom-event.md)",
+      "description": "AWS Step Functions now integrates with Amazon EventBridge. For more information, see:\n+  [Add EventBridge events with Step Functions](connect-eventbridge.md)\n+  IAM policies for Step Functions and [IAM policies for calling EventBridge](connect-eventbridge.md#eventbridge-iam)\n+  A sample project that shows how to [Send a custom event to an EventBridge event bus](sample-eventbridge-custom-event.md)",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "Update",
       "date": "April 16, 2021",
-      "description": "AWS Step Functions has added a new sample project that shows how to use Step Functions and the Amazon Redshift Data API to run an ETL/ELT workflow. For more information, see:+  [Run an ETL/ELT workflow using Step Functions and the Amazon Redshift API](sample-etl-orchestration.md)",
+      "description": "AWS Step Functions has added a new sample project that shows how to use Step Functions and the Amazon Redshift Data API to run an ETL/ELT workflow. For more information, see:\n+  [Run an ETL/ELT workflow using Step Functions and the Amazon Redshift API](sample-etl-orchestration.md)",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "New feature",
       "date": "April 8, 2021",
-      "description": "AWS Step Functions has a new data flow simulator in the console. For more information, see:+  [Data flow simulator (unsupported)](test-and-debug.md#use-data-flow-simulator)",
+      "description": "AWS Step Functions has a new data flow simulator in the console. For more information, see:\n+  [Data flow simulator (unsupported)](test-and-debug.md#use-data-flow-simulator)",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "New feature",
       "date": "March 29, 2021",
-      "description": "AWS Step Functions now integrates with Amazon EMR on EKS. For more information, see:+  [Create and manage Amazon EMR clusters on EKS with AWS Step Functions](connect-emr-eks.md)",
+      "description": "AWS Step Functions now integrates with Amazon EMR on EKS. For more information, see:\n+  [Create and manage Amazon EMR clusters on EKS with AWS Step Functions](connect-emr-eks.md)",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "Update",
       "date": "March 4, 2021",
-      "description": "YAML support for state machine definitions has been added to AWS Toolkit for Visual Studio Code and CloudFormation. For more information, see:+  [AWS Toolkit for Visual Studio Code](https://docs.aws.amazon.com/toolkit-for-vscode/latest/userguide/building-stepfunctions.html)",
+      "description": "YAML support for state machine definitions has been added to AWS Toolkit for Visual Studio Code and CloudFormation. For more information, see:\n+  [AWS Toolkit for Visual Studio Code](https://docs.aws.amazon.com/toolkit-for-vscode/latest/userguide/building-stepfunctions.html)",
       "local_runtime_hint": "behavior"
     },
     {
       "change": "New feature",
       "date": "January 6, 2021",
-      "description": "AWS Step Functions now integrates with AWS Glue DataBrew. For more information, see:+  [Start AWS Glue DataBrew jobs with Step Functions](connect-databrew.md)\n+  [What is AWS Glue DataBrew?](https://docs.aws.amazon.com/databrew/latest/dg/what-is.html) in the DataBrew developer guide.",
+      "description": "AWS Step Functions now integrates with AWS Glue DataBrew. For more information, see:\n+  [Start AWS Glue DataBrew jobs with Step Functions](connect-databrew.md)\n+  [What is AWS Glue DataBrew?](https://docs.aws.amazon.com/databrew/latest/dg/what-is.html) in the DataBrew developer guide.",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "New feature",
       "date": "November 24, 2020",
-      "description": "AWS Step Functions Synchronous Express Workflows are now available, giving you an easy way to orchestrate microservices. For more information, see:+  [Synchronous and Asynchronous Express Workflows in Step Functions](choosing-workflow-type.md#concepts-express-synchronous)\n+  A sample project that shows how to [Invoke Synchronous Express Workflows through API Gateway](synchronous-execution.md)\n+  The [StartSyncExecution](https://docs.aws.amazon.com/step-functions/latest/apireference/API_StartSyncExecution.html) API documentation.",
+      "description": "AWS Step Functions Synchronous Express Workflows are now available, giving you an easy way to orchestrate microservices. For more information, see:\n+  [Synchronous and Asynchronous Express Workflows in Step Functions](choosing-workflow-type.md#concepts-express-synchronous)\n+  A sample project that shows how to [Invoke Synchronous Express Workflows through API Gateway](synchronous-execution.md)\n+  The [StartSyncExecution](https://docs.aws.amazon.com/step-functions/latest/apireference/API_StartSyncExecution.html) API documentation.",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "New feature",
       "date": "November 17, 2020",
-      "description": "AWS Step Functions now integrates with Amazon API Gateway. For more information, see:+  [Create API Gateway REST APIs with Step Functions](connect-api-gateway.md)\n+  IAM policies for Step Functions and [IAM policies for calls to Amazon API Gateway](connect-api-gateway.md#api-gateway-iam)\n+  A sample project that shows how to [Interact with an API managed by API Gateway](sample-apigateway-workflow.md)",
+      "description": "AWS Step Functions now integrates with Amazon API Gateway. For more information, see:\n+  [Create API Gateway REST APIs with Step Functions](connect-api-gateway.md)\n+  IAM policies for Step Functions and [IAM policies for calls to Amazon API Gateway](connect-api-gateway.md#api-gateway-iam)\n+  A sample project that shows how to [Interact with an API managed by API Gateway](sample-apigateway-workflow.md)",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "New feature",
       "date": "November 16, 2020",
-      "description": "AWS Step Functions now integrates with Amazon Elastic Kubernetes Service. For more information, see:+  [Create and manage Amazon EKS clusters with Step Functions](connect-eks.md)\n+  IAM policies for Step Functions and [IAM policies for calling Amazon EKS](connect-eks.md#eks-iam)\n+  A sample project that shows how to [Create and manage an Amazon EKS cluster with a node group](sample-eks-cluster.md)",
+      "description": "AWS Step Functions now integrates with Amazon Elastic Kubernetes Service. For more information, see:\n+  [Create and manage Amazon EKS clusters with Step Functions](connect-eks.md)\n+  IAM policies for Step Functions and [IAM policies for calling Amazon EKS](connect-eks.md#eks-iam)\n+  A sample project that shows how to [Create and manage an Amazon EKS cluster with a node group](sample-eks-cluster.md)",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "New feature",
       "date": "October 22, 2020",
-      "description": "AWS Step Functions now integrates with Amazon Athena. For more information, see:+  [Run Athena queries with Step Functions](connect-athena.md)\n+  IAM policies for Step Functions and [IAM policies for calling Amazon Athena](connect-athena.md#athena-iam)\n+  A sample project that shows how to [Start an Athena query and send a results notification](sample-athena-query.md)",
+      "description": "AWS Step Functions now integrates with Amazon Athena. For more information, see:\n+  [Run Athena queries with Step Functions](connect-athena.md)\n+  IAM policies for Step Functions and [IAM policies for calling Amazon Athena](connect-athena.md#athena-iam)\n+  A sample project that shows how to [Start an Athena query and send a results notification](sample-athena-query.md)",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "New feature",
       "date": "September 14, 2020",
-      "description": "AWS Step Functions now supports tracing end-to-end workflows with AWS X-Ray, giving you full visibility across state machine executions and making it easier to analyze and debug your distributed applications. For more information, see:+  [Trace Step Functions request data in AWS X-Ray](concepts-xray-tracing.md)\n+  IAM policies for Step Functions and [IAM policies using AWS X-Ray in Step Functions](concepts-xray-tracing.md#xray-iam)\n+  [AWS Step Functions API Reference](https://docs.aws.amazon.com/step-functions/latest/apireference/)\n   [TracingConfiguration](https://docs.aws.amazon.com/step-functions/latest/apireference/API_TracingConfiguration.html)",
+      "description": "AWS Step Functions now supports tracing end-to-end workflows with AWS X-Ray, giving you full visibility across state machine executions and making it easier to analyze and debug your distributed applications. For more information, see:\n+  [Trace Step Functions request data in AWS X-Ray](concepts-xray-tracing.md)\n+  IAM policies for Step Functions and [IAM policies using AWS X-Ray in Step Functions](concepts-xray-tracing.md#xray-iam)\n+  [AWS Step Functions API Reference](https://docs.aws.amazon.com/step-functions/latest/apireference/)\n   [TracingConfiguration](https://docs.aws.amazon.com/step-functions/latest/apireference/API_TracingConfiguration.html)",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "Update",
       "date": "September 3, 2020",
-      "description": "AWS Step Functions now supports payload sizes up to 256 KiB of data as a UTF-8 encoded string. This lets you process larger payloads in both Standard and Express workflows.\nYour existing state machines do not need to be changed in order to use the larger payloads. However, you will need to update to the latest versions of the Step Functions SDK and Local Runner to use the updated APIs. For more information, see:+  [Step Functions service quotas](service-quotas.md)\n+  [Using Amazon S3 ARNs instead of passing large payloads in Step Functions](sfn-best-practices.md#avoid-exec-failures)\n+  [`States.DataLimitExceeded`](concepts-error-handling.md#error-handling-error-representation)\n+   [CloudWatch Logs payloads](cw-logs.md#cloudwatch-payload)\n+  [AWS Step Functions API Reference](https://docs.aws.amazon.com/step-functions/latest/apireference/)\n   [CloudWatchEventsExecutionDataDetails](https://docs.aws.amazon.com/step-functions/latest/apireference/API_CloudWatchEventsExecutionDataDetails.html)   [HistoryEventExecutionDataDetails](https://docs.aws.amazon.com/step-functions/latest/apireference/API_HistoryEventExecutionDataDetails.html)   [GetExecutionHistory](https://docs.aws.amazon.com/step-functions/latest/apireference/API_GetExecutionHistory.html)   [ActivityScheduledEventDetails](https://docs.aws.amazon.com/step-functions/latest/apireference/API_ActivityScheduledEventDetails.html)   [ActivitySucceededEventDetails](https://docs.aws.amazon.com/step-functions/latest/apireference/API_ActivitySucceededEventDetails.html)   [CloudWatchEventsExecutionDataDetails](https://docs.aws.amazon.com/step-functions/latest/apireference/API_CloudWatchEventsExecutionDataDetails.html)   [ExecutionSucceededEventDetails](https://docs.aws.amazon.com/step-functions/latest/apireference/API_ExecutionSucceededEventDetails.html)   [LambdaFunctionScheduledEventDetails](https://docs.aws.amazon.com/step-functions/latest/apireference/API_LambdaFunctionScheduledEventDetails.html)   [ExecutionSucceededEventDetails](https://docs.aws.amazon.com/step-functions/latest/apireference/API_ExecutionSucceededEventDetails.html)   [StateEnteredEventDetails](https://docs.aws.amazon.com/step-functions/latest/apireference/API_StateEnteredEventDetails.html)   [StateExitedEventDetails](https://docs.aws.amazon.com/step-functions/latest/apireference/API_StateExitedEventDetails.html)   [TaskSubmittedEventDetails](https://docs.aws.amazon.com/step-functions/latest/apireference/API_TaskSubmittedEventDetails.html)   [TaskSucceededEventDetails](https://docs.aws.amazon.com/step-functions/latest/apireference/API_TaskSucceededEventDetails.html)",
+      "description": "AWS Step Functions now supports payload sizes up to 256 KiB of data as a UTF-8 encoded string. This lets you process larger payloads in both Standard and Express workflows.\nYour existing state machines do not need to be changed in order to use the larger payloads. However, you will need to update to the latest versions of the Step Functions SDK and Local Runner to use the updated APIs. For more information, see:\n+  [Step Functions service quotas](service-quotas.md)\n+  [Using Amazon S3 ARNs instead of passing large payloads in Step Functions](sfn-best-practices.md#avoid-exec-failures)\n+  [`States.DataLimitExceeded`](concepts-error-handling.md#error-handling-error-representation)\n+   [CloudWatch Logs payloads](cw-logs.md#cloudwatch-payload)\n+  [AWS Step Functions API Reference](https://docs.aws.amazon.com/step-functions/latest/apireference/)\n   [CloudWatchEventsExecutionDataDetails](https://docs.aws.amazon.com/step-functions/latest/apireference/API_CloudWatchEventsExecutionDataDetails.html)   [HistoryEventExecutionDataDetails](https://docs.aws.amazon.com/step-functions/latest/apireference/API_HistoryEventExecutionDataDetails.html)   [GetExecutionHistory](https://docs.aws.amazon.com/step-functions/latest/apireference/API_GetExecutionHistory.html)   [ActivityScheduledEventDetails](https://docs.aws.amazon.com/step-functions/latest/apireference/API_ActivityScheduledEventDetails.html)   [ActivitySucceededEventDetails](https://docs.aws.amazon.com/step-functions/latest/apireference/API_ActivitySucceededEventDetails.html)   [CloudWatchEventsExecutionDataDetails](https://docs.aws.amazon.com/step-functions/latest/apireference/API_CloudWatchEventsExecutionDataDetails.html)   [ExecutionSucceededEventDetails](https://docs.aws.amazon.com/step-functions/latest/apireference/API_ExecutionSucceededEventDetails.html)   [LambdaFunctionScheduledEventDetails](https://docs.aws.amazon.com/step-functions/latest/apireference/API_LambdaFunctionScheduledEventDetails.html)   [ExecutionSucceededEventDetails](https://docs.aws.amazon.com/step-functions/latest/apireference/API_ExecutionSucceededEventDetails.html)   [StateEnteredEventDetails](https://docs.aws.amazon.com/step-functions/latest/apireference/API_StateEnteredEventDetails.html)   [StateExitedEventDetails](https://docs.aws.amazon.com/step-functions/latest/apireference/API_StateExitedEventDetails.html)   [TaskSubmittedEventDetails](https://docs.aws.amazon.com/step-functions/latest/apireference/API_TaskSubmittedEventDetails.html)   [TaskSucceededEventDetails](https://docs.aws.amazon.com/step-functions/latest/apireference/API_TaskSucceededEventDetails.html)",
       "local_runtime_hint": "behavior"
     },
     {
       "change": "Update",
       "date": "August 13, 2020",
-      "description": "The Amazon States Language has been updated as follows:+  [Choice Rules (JSONata)](state-choice.md#state-choice-rules) has added   A null comparison operator, `IsNull`. `IsNull` tests against the JSON null value, and can be used to detect if the output of a previous state is null or not.   Four other new operators have been added, IsBoolean, IsNumeric, IsString and IsTimestamp.    A test for the existence or non-existence of a field using the `IsPresent` operator. `IsPresent` can be used to prevent `States.Runtime` errors when there is an attempt to access a non-existent key.    Wildcard pattern matching to support string comparison against patterns with one or more wildcards.   Comparison between two variables for supported comparison operators.\n+  Timeout and heartbeat values in a `Task` state can now be provided dynamically from the state input instead of a fixed value using the `TimeoutSecondsPath` and `HeartbeatSecondsPath` fields. See the [Task workflow state](state-task.md) state for more information.\n+  The new [ResultSelector](input-output-inputpath-params.md#input-output-resultselector) field provides a way to manipulate a state’s result before `ResultPath` is applied. The `ResultSelector` field is an optional field in the [Map workflow state](state-map.md), [Parallel workflow state](state-parallel.md), and [Task workflow state](state-task.md) states.\n+  [Intrinsic functions for JSONPath states in Step Functions](intrinsic-functions.md) have been added to allow basic operations without `Task` states. Intrinsic functions can be used within the `Parameters` and `ResultSelector` fields.",
+      "description": "The Amazon States Language has been updated as follows:\n+  [Choice Rules (JSONata)](state-choice.md#state-choice-rules) has added   A null comparison operator, `IsNull`. `IsNull` tests against the JSON null value, and can be used to detect if the output of a previous state is null or not.   Four other new operators have been added, IsBoolean, IsNumeric, IsString and IsTimestamp.    A test for the existence or non-existence of a field using the `IsPresent` operator. `IsPresent` can be used to prevent `States.Runtime` errors when there is an attempt to access a non-existent key.    Wildcard pattern matching to support string comparison against patterns with one or more wildcards.   Comparison between two variables for supported comparison operators.\n+  Timeout and heartbeat values in a `Task` state can now be provided dynamically from the state input instead of a fixed value using the `TimeoutSecondsPath` and `HeartbeatSecondsPath` fields. See the [Task workflow state](state-task.md) state for more information.\n+  The new [ResultSelector](input-output-inputpath-params.md#input-output-resultselector) field provides a way to manipulate a state’s result before `ResultPath` is applied. The `ResultSelector` field is an optional field in the [Map workflow state](state-map.md), [Parallel workflow state](state-parallel.md), and [Task workflow state](state-task.md) states.\n+  [Intrinsic functions for JSONPath states in Step Functions](intrinsic-functions.md) have been added to allow basic operations without `Task` states. Intrinsic functions can be used within the `Parameters` and `ResultSelector` fields.",
       "local_runtime_hint": "behavior"
     },
     {
       "change": "Update",
       "date": "August 4, 2020",
-      "description": "AWS Step Functions now supports the Amazon SageMaker AI `CreateProcessingJob` API call. For more information, see:+  [Create and manage Amazon SageMaker AI jobs with Step Functions](connect-sagemaker.md)\n+  [Preprocess data and train a machine learning model with Amazon SageMaker AI](sample-preprocess-feature-transform.md), a sample project that demonstrates `CreateProcessingJob`.",
+      "description": "AWS Step Functions now supports the Amazon SageMaker AI `CreateProcessingJob` API call. For more information, see:\n+  [Create and manage Amazon SageMaker AI jobs with Step Functions](connect-sagemaker.md)\n+  [Preprocess data and train a machine learning model with Amazon SageMaker AI](sample-preprocess-feature-transform.md), a sample project that demonstrates `CreateProcessingJob`.",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "New feature",
       "date": "May 27, 2020",
-      "description": "AWS Step Functions is now supported by AWS Serverless Application Model, making it easier to integrate workflow orchestration into your serverless applications. For more information, see:+  [Using AWS SAM to build Step Functions workflows](concepts-sam-sfn.md)\n+  [AWS::Serverless::StateMachine](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/sam-resource-statemachine.html)\n+  [AWS SAM Policy Templates](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/serverless-policy-templates.html)",
+      "description": "AWS Step Functions is now supported by AWS Serverless Application Model, making it easier to integrate workflow orchestration into your serverless applications. For more information, see:\n+  [Using AWS SAM to build Step Functions workflows](concepts-sam-sfn.md)\n+  [AWS::Serverless::StateMachine](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/sam-resource-statemachine.html)\n+  [AWS SAM Policy Templates](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/serverless-policy-templates.html)",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "New feature",
       "date": "May 19, 2020",
-      "description": "AWS Step Functions has introduced a new synchronous invocation for nesting Step Functions executions. The new invocation, arn:aws:states:::states:startExecution.sync:2, returns a JSON object. The original invocation, arn:aws:states:::states:startExecution.sync, continues to be supported, and returns a JSON-escaped string. For more information, see: +  [Start a new AWS Step Functions state machine from a running execution](connect-stepfunctions.md)",
+      "description": "AWS Step Functions has introduced a new synchronous invocation for nesting Step Functions executions. The new invocation, arn:aws:states:::states:startExecution.sync:2, returns a JSON object. The original invocation, arn:aws:states:::states:startExecution.sync, continues to be supported, and returns a JSON-escaped string. For more information, see:\n+  [Start a new AWS Step Functions state machine from a running execution](connect-stepfunctions.md)",
       "local_runtime_hint": "behavior"
     },
     {
       "change": "New feature",
       "date": "May 5, 2020",
-      "description": "AWS Step Functions now integrates with AWS CodeBuild. For more information, see:+  [Integrating services with Step Functions](integrate-services.md)\n+  [Manage AWS CodeBuild builds with Step Functions](connect-codebuild.md)\n+  [Integrating services with Step Functions](integrate-optimized.md)",
+      "description": "AWS Step Functions now integrates with AWS CodeBuild. For more information, see:\n+  [Integrating services with Step Functions](integrate-services.md)\n+  [Manage AWS CodeBuild builds with Step Functions](connect-codebuild.md)\n+  [Integrating services with Step Functions](integrate-optimized.md)",
       "local_runtime_hint": "unclassified"
     },
     {
@@ -503,61 +503,61 @@
     {
       "change": "Update",
       "date": "February 25, 2020",
-      "description": "You can now configure logging to Amazon CloudWatch Logs for Standard workflows. For more information, see:+  [Using CloudWatch Logs to log execution history in Step Functions](cw-logs.md)",
+      "description": "You can now configure logging to Amazon CloudWatch Logs for Standard workflows. For more information, see:\n+  [Using CloudWatch Logs to log execution history in Step Functions](cw-logs.md)",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "New feature",
       "date": "December 23, 2019",
-      "description": "AWS Step Functions can now be accessed without requiring a public IP address, directly from Amazon Virtual Private Cloud (VPC). For more information, see:+  [Creating Amazon VPC endpoints for Step Functions](vpc-endpoints.md)",
+      "description": "AWS Step Functions can now be accessed without requiring a public IP address, directly from Amazon Virtual Private Cloud (VPC). For more information, see:\n+  [Creating Amazon VPC endpoints for Step Functions](vpc-endpoints.md)",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "New feature",
       "date": "December 3, 2019",
-      "description": "Express Workflows are a new workflow type, suitable for high-volume event processing workloads such as IoT data ingestion, streaming data processing and transformation, and mobile application backends.\nFor more information, review the following new and updated topics.+  [Choosing workflow type in Step Functions](choosing-workflow-type.md)   [Execution guarantees in Step Functions workflows](choosing-workflow-type.md#express-at-least-once-execution)\n+  [Integrating services with Step Functions](integrate-services.md)   [Integrating services with Step Functions](integrate-optimized.md)\n+  [Process high-volume messages from Amazon SQS with Step Functions Express workflows](sample-project-express-high-volume-sqs.md)\n+  [Perform selective checkpointing using Standard and Express workflows](sample-project-express-selective-checkpointing.md)\n+  [Step Functions service quotas](service-quotas.md)   [Step Functions service quotas](service-quotas.md)\n+  [Using CloudWatch Logs to log execution history in Step Functions](cw-logs.md)\n+  [AWS Step Functions API Reference](https://docs.aws.amazon.com/step-functions/latest/apireference/)   [CreateStateMachine](https://docs.aws.amazon.com/step-functions/latest/apireference/API_CreateStateMachine.html)   [UpdateStateMachine](https://docs.aws.amazon.com/step-functions/latest/apireference/API_UpdateStateMachine.html)   [DescribeStateMachine](https://docs.aws.amazon.com/step-functions/latest/apireference/API_DescribeStateMachine.html)   [DescribeStateMachineForExecution](https://docs.aws.amazon.com/step-functions/latest/apireference/API_DescribeStateMachineForExecution.html)   [StopExecution](https://docs.aws.amazon.com/step-functions/latest/apireference/API_StopExecution.html)   [DescribeExecution](https://docs.aws.amazon.com/step-functions/latest/apireference/API_DescribeExecution.html)   [GetExecutionHistory](https://docs.aws.amazon.com/step-functions/latest/apireference/API_GetExecutionHistory.html)   [ListExecutions](https://docs.aws.amazon.com/step-functions/latest/apireference/API_ListExecutions.html)   [ListStateMachines](https://docs.aws.amazon.com/step-functions/latest/apireference/API_ListStateMachines.html)   [StartExecution](https://docs.aws.amazon.com/step-functions/latest/apireference/API_StartExecution.html)   [CloudWatchLogsLogGroup](https://docs.aws.amazon.com/step-functions/latest/apireference/API_CloudWatchLogsLogGroup.html)   [LogDestination](https://docs.aws.amazon.com/step-functions/latest/apireference/API_LogDestination.html)   [LoggingConfiguration](https://docs.aws.amazon.com/step-functions/latest/apireference/API_LoggingConfiguration.html)",
+      "description": "Express Workflows are a new workflow type, suitable for high-volume event processing workloads such as IoT data ingestion, streaming data processing and transformation, and mobile application backends.\nFor more information, review the following new and updated topics.\n+  [Choosing workflow type in Step Functions](choosing-workflow-type.md)   [Execution guarantees in Step Functions workflows](choosing-workflow-type.md#express-at-least-once-execution)\n+  [Integrating services with Step Functions](integrate-services.md)   [Integrating services with Step Functions](integrate-optimized.md)\n+  [Process high-volume messages from Amazon SQS with Step Functions Express workflows](sample-project-express-high-volume-sqs.md)\n+  [Perform selective checkpointing using Standard and Express workflows](sample-project-express-selective-checkpointing.md)\n+  [Step Functions service quotas](service-quotas.md)   [Step Functions service quotas](service-quotas.md)\n+  [Using CloudWatch Logs to log execution history in Step Functions](cw-logs.md)\n+  [AWS Step Functions API Reference](https://docs.aws.amazon.com/step-functions/latest/apireference/)   [CreateStateMachine](https://docs.aws.amazon.com/step-functions/latest/apireference/API_CreateStateMachine.html)   [UpdateStateMachine](https://docs.aws.amazon.com/step-functions/latest/apireference/API_UpdateStateMachine.html)   [DescribeStateMachine](https://docs.aws.amazon.com/step-functions/latest/apireference/API_DescribeStateMachine.html)   [DescribeStateMachineForExecution](https://docs.aws.amazon.com/step-functions/latest/apireference/API_DescribeStateMachineForExecution.html)   [StopExecution](https://docs.aws.amazon.com/step-functions/latest/apireference/API_StopExecution.html)   [DescribeExecution](https://docs.aws.amazon.com/step-functions/latest/apireference/API_DescribeExecution.html)   [GetExecutionHistory](https://docs.aws.amazon.com/step-functions/latest/apireference/API_GetExecutionHistory.html)   [ListExecutions](https://docs.aws.amazon.com/step-functions/latest/apireference/API_ListExecutions.html)   [ListStateMachines](https://docs.aws.amazon.com/step-functions/latest/apireference/API_ListStateMachines.html)   [StartExecution](https://docs.aws.amazon.com/step-functions/latest/apireference/API_StartExecution.html)   [CloudWatchLogsLogGroup](https://docs.aws.amazon.com/step-functions/latest/apireference/API_CloudWatchLogsLogGroup.html)   [LogDestination](https://docs.aws.amazon.com/step-functions/latest/apireference/API_LogDestination.html)   [LoggingConfiguration](https://docs.aws.amazon.com/step-functions/latest/apireference/API_LoggingConfiguration.html)",
       "local_runtime_hint": "behavior"
     },
     {
       "change": "New feature",
       "date": "November 19, 2019",
-      "description": "AWS Step Functions now integrates with Amazon EMR. For more information, see:+  [Integrating services with Step Functions](integrate-services.md)\n+  [Create and manage Amazon EMR clusters with Step Functions](connect-emr.md)\n+  [Integrating services with Step Functions](integrate-optimized.md)",
+      "description": "AWS Step Functions now integrates with Amazon EMR. For more information, see:\n+  [Integrating services with Step Functions](integrate-services.md)\n+  [Create and manage Amazon EMR clusters with Step Functions](connect-emr.md)\n+  [Integrating services with Step Functions](integrate-optimized.md)",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "Update",
       "date": "November 7, 2019",
-      "description": "AWS Step Functions has released the AWS Step Functions Data Science SDK. For more information, see the following.+  [Project on Github](https://github.com/aws/aws-step-functions-data-science-sdk-python)\n+  [SDK Documentation](https://aws-step-functions-data-science-sdk.readthedocs.io/)\n+  The following [Example Notebooks](https://docs.aws.amazon.com/sagemaker/latest/dg/howitworks-nbexamples.html), which are available in the [SageMaker AI console](https://console.aws.amazon.com/sagemaker/) and the related [GitHub project](https://github.com/awslabs/amazon-sagemaker-examples/tree/master/step-functions-data-science-sdk).   `hello_world_workflow.ipynb`   `machine_learning_workflow_abalone.ipynb`   `training_pipeline_pytorch_mnist.ipynb`",
+      "description": "AWS Step Functions has released the AWS Step Functions Data Science SDK. For more information, see the following.\n+  [Project on Github](https://github.com/aws/aws-step-functions-data-science-sdk-python)\n+  [SDK Documentation](https://aws-step-functions-data-science-sdk.readthedocs.io/)\n+  The following [Example Notebooks](https://docs.aws.amazon.com/sagemaker/latest/dg/howitworks-nbexamples.html), which are available in the [SageMaker AI console](https://console.aws.amazon.com/sagemaker/) and the related [GitHub project](https://github.com/awslabs/amazon-sagemaker-examples/tree/master/step-functions-data-science-sdk).   `hello_world_workflow.ipynb`   `machine_learning_workflow_abalone.ipynb`   `training_pipeline_pytorch_mnist.ipynb`",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "Update",
       "date": "October 3, 2019",
-      "description": "Step Functions now supports more API actions for Amazon SageMaker AI, and includes two new sample projects to demonstrate the functionality. For more information, see the following.+  [Create and manage Amazon SageMaker AI jobs with Step Functions](connect-sagemaker.md)\n+  [Integrating services with Step Functions](integrate-services.md)\n+  [Train a machine learning model using Amazon SageMaker AI](sample-train-model.md)\n+  [Tune the hyperparameters of a machine learning model in SageMaker AI](sample-hyper-tuning.md)",
+      "description": "Step Functions now supports more API actions for Amazon SageMaker AI, and includes two new sample projects to demonstrate the functionality. For more information, see the following.\n+  [Create and manage Amazon SageMaker AI jobs with Step Functions](connect-sagemaker.md)\n+  [Integrating services with Step Functions](integrate-services.md)\n+  [Train a machine learning model using Amazon SageMaker AI](sample-train-model.md)\n+  [Tune the hyperparameters of a machine learning model in SageMaker AI](sample-hyper-tuning.md)",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "New feature",
       "date": "August 12, 2019",
-      "description": "Step Functions supports starting new workflow executions by calling `StartExecution` as an integrated service API. See:+  [Start workflow executions from a task state in Step Functions](concepts-nested-workflows.md)\n+  [Start a new AWS Step Functions state machine from a running execution](connect-stepfunctions.md)\n+  [Integrating services with Step Functions](integrate-services.md)\n+  [IAM Policies for Starting Step Functions Workflow Executions](connect-stepfunctions.md#stepfunctions-iam)",
+      "description": "Step Functions supports starting new workflow executions by calling `StartExecution` as an integrated service API. See:\n+  [Start workflow executions from a task state in Step Functions](concepts-nested-workflows.md)\n+  [Start a new AWS Step Functions state machine from a running execution](connect-stepfunctions.md)\n+  [Integrating services with Step Functions](integrate-services.md)\n+  [IAM Policies for Starting Step Functions Workflow Executions](connect-stepfunctions.md#stepfunctions-iam)",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "New feature",
       "date": "May 23, 2019",
-      "description": "Step Functions includes the ability to pass a task token to integrated services, and pause the execution until that task token is returned with `SendTaskSuccess` or `SendTaskFailure`. See:+  [Discover service integration patterns in Step Functions](connect-to-resource.md)\n+  [Wait for a Callback with Task Token](connect-to-resource.md#connect-wait-token)\n+  [Create a callback pattern example with Amazon SQS, Amazon SNS, and Lambda](callback-task-sample-sqs.md)\n+  [Integrating services with Step Functions](integrate-optimized.md)\n+  [Deploying a workflow that waits for human approval in Step Functions](tutorial-human-approval.md)\n+  [Service Integration Metrics](procedure-cw-metrics.md#cloudwatch-step-functions-service-integration-metrics)\nStep Functions now provides a way to access dynamic information about your current execution directly in the `\"Parameters\"` field of a state definition. See:+  [Accessing execution data from the Context object in Step Functions](input-output-contextobject.md)\n+  [Pass Context object nodes as parameters](connect-parameters.md#connect-parameters-context)",
+      "description": "Step Functions includes the ability to pass a task token to integrated services, and pause the execution until that task token is returned with `SendTaskSuccess` or `SendTaskFailure`. See:\n+  [Discover service integration patterns in Step Functions](connect-to-resource.md)\n+  [Wait for a Callback with Task Token](connect-to-resource.md#connect-wait-token)\n+  [Create a callback pattern example with Amazon SQS, Amazon SNS, and Lambda](callback-task-sample-sqs.md)\n+  [Integrating services with Step Functions](integrate-optimized.md)\n+  [Deploying a workflow that waits for human approval in Step Functions](tutorial-human-approval.md)\n+  [Service Integration Metrics](procedure-cw-metrics.md#cloudwatch-step-functions-service-integration-metrics)\nStep Functions now provides a way to access dynamic information about your current execution directly in the `\"Parameters\"` field of a state definition. See:\n+  [Accessing execution data from the Context object in Step Functions](input-output-contextobject.md)\n+  [Pass Context object nodes as parameters](connect-parameters.md#connect-parameters-context)",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "New feature",
       "date": "May 8, 2019",
-      "description": "Step Functions supports CloudWatch Events for execution status changes, see:+  [Automating Step Functions event delivery with EventBridge](eventbridge-integration.md)",
+      "description": "Step Functions supports CloudWatch Events for execution status changes, see:\n+  [Automating Step Functions event delivery with EventBridge](eventbridge-integration.md)",
       "local_runtime_hint": "unclassified"
     },
     {
       "change": "New feature",
       "date": "March 5, 2019",
-      "description": "Step Functions supports IAM permissions using tags. For more information, see:+  [Tagging state machines and activities in Step Functions](sfn-best-practices.md#concepts-tagging)\n+  [Creating tag-based IAM policies in Step Functions](tag-based-policies.md)",
+      "description": "Step Functions supports IAM permissions using tags. For more information, see:\n+  [Tagging state machines and activities in Step Functions](sfn-best-practices.md#concepts-tagging)\n+  [Creating tag-based IAM policies in Step Functions](tag-based-policies.md)",
       "local_runtime_hint": "unclassified"
     },
     {
@@ -593,7 +593,7 @@
     {
       "change": "New feature",
       "date": "November 29, 2018",
-      "description": "Step Functions now integrates with some AWS services. You can now directly call and pass parameters to the API of these integrated services from a task state in the Amazon States Language. For more information, see:+  [Integrating services with Step Functions](integrate-services.md)\n+  [Passing parameters to a service API in Step Functions](connect-parameters.md)\n+  [Integrating services with Step Functions](integrate-optimized.md)",
+      "description": "Step Functions now integrates with some AWS services. You can now directly call and pass parameters to the API of these integrated services from a task state in the Amazon States Language. For more information, see:\n+  [Integrating services with Step Functions](integrate-services.md)\n+  [Passing parameters to a service API in Step Functions](connect-parameters.md)\n+  [Integrating services with Step Functions](integrate-optimized.md)",
       "local_runtime_hint": "behavior"
     },
     {
@@ -605,7 +605,7 @@
     {
       "change": "Update",
       "date": "October 17, 2018",
-      "description": "Improved the description for the *Maximum execution history size* limit and provided a link to the related best practices topic.+  [Quotas related to state machine executions](service-quotas.md#service-limits-state-machine-executions)\n+  [Starting new executions to avoid reaching the history quota in Step Functions](sfn-best-practices.md#bp-history-limit)",
+      "description": "Improved the description for the *Maximum execution history size* limit and provided a link to the related best practices topic.\n+  [Quotas related to state machine executions](service-quotas.md#service-limits-state-machine-executions)\n+  [Starting new executions to avoid reaching the history quota in Step Functions](sfn-best-practices.md#bp-history-limit)",
       "local_runtime_hint": "unclassified"
     },
     {
@@ -671,7 +671,7 @@
     {
       "change": "Update",
       "date": "June 7, 2018",
-      "description": "Improved documentation about Input and Output processing in Step Functions. Learn how to use `InputPath`, `ResultPath`, and `OutputPath` to control the flow of JSON through your workflows, states, and tasks. See:+  [Processing input and output in Step Functions](concepts-input-output-filtering.md)\n+  [Specifying state output using ResultPath in Step Functions](input-output-resultpath.md)",
+      "description": "Improved documentation about Input and Output processing in Step Functions. Learn how to use `InputPath`, `ResultPath`, and `OutputPath` to control the flow of JSON through your workflows, states, and tasks. See:\n+  [Processing input and output in Step Functions](concepts-input-output-filtering.md)\n+  [Specifying state output using ResultPath in Step Functions](input-output-resultpath.md)",
       "local_runtime_hint": "unclassified"
     },
     {
@@ -689,7 +689,7 @@
     {
       "change": "Update",
       "date": "May 16, 2018",
-      "description": "StartExecution, StopExecution, and StateTransition now have increased throttling limits in the following regions: +  US East (N. Virginia)\n+  US West (Oregon)\n+  Europe (Ireland)  For more information see [Step Functions service quotas](service-quotas.md).",
+      "description": "StartExecution, StopExecution, and StateTransition now have increased throttling limits in the following regions:\n+  US East (N. Virginia)\n+  US West (Oregon)\n+  Europe (Ireland)\n For more information see [Step Functions service quotas](service-quotas.md).",
       "local_runtime_hint": "behavior"
     },
     {
@@ -761,13 +761,13 @@
     {
       "change": "Update",
       "date": "January 17, 2018",
-      "description": "Corrected procedures to match updated interface for creating a state machine: +  [Creating a Step Functions state machine that uses Lambda](tutorial-creating-lambda-state-machine.md)\n+  [Creating an Activity state machine using Step Functions](tutorial-creating-activity-state-machine.md)\n+  [Handling error conditions in a Step Functions state machine](tutorial-handling-error-conditions.md)",
+      "description": "Corrected procedures to match updated interface for creating a state machine:\n+  [Creating a Step Functions state machine that uses Lambda](tutorial-creating-lambda-state-machine.md)\n+  [Creating an Activity state machine using Step Functions](tutorial-creating-activity-state-machine.md)\n+  [Handling error conditions in a Step Functions state machine](tutorial-handling-error-conditions.md)",
       "local_runtime_hint": "behavior"
     },
     {
       "change": "New Feature",
       "date": "January 11, 2018",
-      "description": "You can use Sample Projects to quickly provision state machines and all related AWS resources. See [Deploy a state machine using a starter template for Step Functions](starter-templates.md), Available sample projects include:+  [Poll for job status with Lambda and AWS Batch](sample-project-job-poller.md)\n+  [Create a task timer with Lambda and Amazon SNS](task-timer-sample.md)  These sample projects and related documentation replace tutorials that described implementing the same functionality.",
+      "description": "You can use Sample Projects to quickly provision state machines and all related AWS resources. See [Deploy a state machine using a starter template for Step Functions](starter-templates.md), Available sample projects include:\n+  [Poll for job status with Lambda and AWS Batch](sample-project-job-poller.md)\n+  [Create a task timer with Lambda and Amazon SNS](task-timer-sample.md)\n These sample projects and related documentation replace tutorials that described implementing the same functionality.",
       "local_runtime_hint": "unclassified"
     },
     {
@@ -803,7 +803,7 @@
     {
       "change": "Update",
       "date": "October 5, 2017",
-      "description": "Rewrote the IAM instructions in the following sections to reflect changes in the IAM console:+  [Creating an IAM role for your state machine in Step Functions](procedure-create-iam-role.md)\n+  [Creating a Step Functions state machine that uses Lambda](tutorial-creating-lambda-state-machine.md)\n+  Creating a Job Status Poller\n+  Creating a Task Timer\n+  [Handling error conditions in a Step Functions state machine](tutorial-handling-error-conditions.md)\n+  [Creating a Step Functions API using API Gateway](tutorial-api-gateway.md)",
+      "description": "Rewrote the IAM instructions in the following sections to reflect changes in the IAM console:\n+  [Creating an IAM role for your state machine in Step Functions](procedure-create-iam-role.md)\n+  [Creating a Step Functions state machine that uses Lambda](tutorial-creating-lambda-state-machine.md)\n+  Creating a Job Status Poller\n+  Creating a Task Timer\n+  [Handling error conditions in a Step Functions state machine](tutorial-handling-error-conditions.md)\n+  [Creating a Step Functions API using API Gateway](tutorial-api-gateway.md)",
       "local_runtime_hint": "unclassified"
     },
     {
@@ -827,7 +827,7 @@
     {
       "change": "Update",
       "date": "August 28, 2017",
-      "description": "Rewrote the following tutorials to reflect changes in the Lambda console:+  [Creating a Step Functions state machine that uses Lambda](tutorial-creating-lambda-state-machine.md)\n+  [Handling error conditions in a Step Functions state machine](tutorial-handling-error-conditions.md)\n+  Creating a Job Status Poller",
+      "description": "Rewrote the following tutorials to reflect changes in the Lambda console:\n+  [Creating a Step Functions state machine that uses Lambda](tutorial-creating-lambda-state-machine.md)\n+  [Handling error conditions in a Step Functions state machine](tutorial-handling-error-conditions.md)\n+  Creating a Job Status Poller",
       "local_runtime_hint": "unclassified"
     },
     {
@@ -881,13 +881,13 @@
     {
       "change": "Update",
       "date": "June 22, 2017",
-      "description": "Added information about using resources under other AWS accounts to the following tutorials:+  [Creating a Step Functions state machine that uses Lambda](tutorial-creating-lambda-state-machine.md)\n+  [Using CloudFormation to create a workflow in Step Functions](tutorial-lambda-state-machine-cloudformation.md)\n+  [Creating an Activity state machine using Step Functions](tutorial-creating-activity-state-machine.md)\n+  [Handling error conditions in a Step Functions state machine](tutorial-handling-error-conditions.md)",
+      "description": "Added information about using resources under other AWS accounts to the following tutorials:\n+  [Creating a Step Functions state machine that uses Lambda](tutorial-creating-lambda-state-machine.md)\n+  [Using CloudFormation to create a workflow in Step Functions](tutorial-lambda-state-machine-cloudformation.md)\n+  [Creating an Activity state machine using Step Functions](tutorial-creating-activity-state-machine.md)\n+  [Handling error conditions in a Step Functions state machine](tutorial-handling-error-conditions.md)",
       "local_runtime_hint": "behavior"
     },
     {
       "change": "Update",
       "date": "June 21, 2017",
-      "description": "Corrected and clarified information in the following sections:+  [Handling error conditions in a Step Functions state machine](tutorial-handling-error-conditions.md)\n+  [Discovering workflow states to use in Step Functions](workflow-states.md)\n+  [Handling errors in Step Functions workflows](concepts-error-handling.md)",
+      "description": "Corrected and clarified information in the following sections:\n+  [Handling error conditions in a Step Functions state machine](tutorial-handling-error-conditions.md)\n+  [Discovering workflow states to use in Step Functions](workflow-states.md)\n+  [Handling errors in Step Functions workflows](concepts-error-handling.md)",
       "local_runtime_hint": "unclassified"
     },
     {
@@ -959,7 +959,7 @@
     {
       "change": "Update",
       "date": "April 19, 2017",
-      "description": "Corrected and clarified information in the following tutorials:+  [Creating a Step Functions state machine that uses Lambda](tutorial-creating-lambda-state-machine.md)\n+  [Creating an Activity state machine using Step Functions](tutorial-creating-activity-state-machine.md)\n+  [Handling error conditions in a Step Functions state machine](tutorial-handling-error-conditions.md)",
+      "description": "Corrected and clarified information in the following tutorials:\n+  [Creating a Step Functions state machine that uses Lambda](tutorial-creating-lambda-state-machine.md)\n+  [Creating an Activity state machine using Step Functions](tutorial-creating-activity-state-machine.md)\n+  [Handling error conditions in a Step Functions state machine](tutorial-handling-error-conditions.md)",
       "local_runtime_hint": "behavior"
     },
     {
@@ -995,7 +995,7 @@
     {
       "change": "Update",
       "date": "February 23, 2017",
-      "description": "Reorganized the topics in the table of contents and updated the following tutorials:+  [Creating a Step Functions state machine that uses Lambda](tutorial-creating-lambda-state-machine.md)\n+  [Creating an Activity state machine using Step Functions](tutorial-creating-activity-state-machine.md)\n+  [Handling error conditions in a Step Functions state machine](tutorial-handling-error-conditions.md)",
+      "description": "Reorganized the topics in the table of contents and updated the following tutorials:\n+  [Creating a Step Functions state machine that uses Lambda](tutorial-creating-lambda-state-machine.md)\n+  [Creating an Activity state machine using Step Functions](tutorial-creating-activity-state-machine.md)\n+  [Handling error conditions in a Step Functions state machine](tutorial-handling-error-conditions.md)",
       "local_runtime_hint": "docs"
     },
     {
