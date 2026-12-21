@@ -5,8 +5,8 @@
       "id": "document-history",
       "url": "https://docs.aws.amazon.com/step-functions/latest/dg/document-history.md",
       "why": "Human changelog of the developer guide, including documentation-only rows.",
-      "sha256": "91b2d8544165fb6c8e7dff0734c466f520aa335dac1d02ca7a294f6bc3307856",
-      "bytes": 63608
+      "sha256": "2772f047f99e92b8b061e3f0f0cdedb068679f9480fdc09b08c53af8d52b2d00",
+      "bytes": 63980
     },
     {
       "id": "recent-launches",
@@ -19,8 +19,8 @@
       "id": "awssdk-release-history",
       "url": "https://docs.aws.amazon.com/step-functions/latest/dg/awssdk-release-history.md",
       "why": "Dates when AWS SDK integrations were added.",
-      "sha256": "924e76ef9c956e5fc153e672863f17dffda8a29c1b667dbab76ba0fd7324b783",
-      "bytes": 3404
+      "sha256": "79633fbbdd4798a064a3c13d8e5f13e984a182746b05ed1ccab8d0b923fc3239",
+      "bytes": 3735
     },
     {
       "id": "concepts-amazon-states-language",
@@ -75,8 +75,8 @@
       "id": "state-map",
       "url": "https://docs.aws.amazon.com/step-functions/latest/dg/state-map.md",
       "why": "Map state overview.",
-      "sha256": "34fa88076366b944e1dcf439762eca2aa01ef4d697f746087a28c7c2baf73ff0",
-      "bytes": 5336
+      "sha256": "9e7a46b9d18d85f045c7eb3bdde9cc893d57e92ae97857e7160ac7f446faf5b8",
+      "bytes": 5550
     },
     {
       "id": "state-map-inline",
@@ -131,8 +131,8 @@
       "id": "service-quotas",
       "url": "https://docs.aws.amazon.com/step-functions/latest/dg/service-quotas.md",
       "why": "Quotas that change execution limits.",
-      "sha256": "d2a1a20ad695a7dbe088bbcb0415615d2105f0979ca86af5cc71fd3902c6dfc1",
-      "bytes": 14228
+      "sha256": "1d52f30a58de5d9c1498e72c19526bd97ec30fb30e0bdc9080b641cefa87382d",
+      "bytes": 16635
     },
     {
       "id": "concepts-input-output-filtering",
@@ -222,8 +222,8 @@
       "id": "connect-to-resource",
       "url": "https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.md",
       "why": "Integration patterns: Request Response, .sync, and .waitForTaskToken.",
-      "sha256": "57feff3b48c2b20b132a3a05e971f90fe23e5ea23fdc85c5a1369ab6b0abc372",
-      "bytes": 19773
+      "sha256": "ec1b7199adb0f447b3245a77d1a84b806d868fe5b8600a616f2dc89cdf9a4410",
+      "bytes": 19765
     },
     {
       "id": "call-https-apis",
@@ -264,8 +264,8 @@
       "id": "supported-services-awssdk",
       "url": "https://docs.aws.amazon.com/step-functions/latest/dg/supported-services-awssdk.md",
       "why": "Catalog of AWS SDK integrations.",
-      "sha256": "647802b7a539f16e33362fface384376a937192d815b1b600733852a3c34f7dd",
-      "bytes": 69173
+      "sha256": "72c2788f972f492f550e755df5198a8ee62351c50d2caaececc9b5ceedf595cb",
+      "bytes": 69166
     },
     {
       "id": "sfn-local",
