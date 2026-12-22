@@ -3,6 +3,14 @@
   "source_url": "https://docs.aws.amazon.com/step-functions/latest/dg/awssdk-release-history.md",
   "added": [
     {
+      "date": "December 9, 2026",
+      "services": [
+        "AWS Continuum",
+        "AWS End User Messaging",
+        "Amazon SageMaker Training Session Runtime"
+      ]
+    },
+    {
       "date": "November 4, 2026",
       "services": [
         "AWS Lambda Web"
@@ -133,6 +141,19 @@
     }
   ],
   "deprecated": [
+    {
+      "date": "December 9, 2026",
+      "services": [
+        "AWS IoT Analytics",
+        "AWS Marketplace Commerce Analytics",
+        "AWS Private 5G",
+        "AWS Server Migration Service",
+        "AWS SimSpace Weaver",
+        "Amazon Lookout for Equipment",
+        "Amazon Lookout for Vision",
+        "Amazon Mechanical Turk"
+      ]
+    },
     {
       "date": "October 14, 2026",
       "services": [

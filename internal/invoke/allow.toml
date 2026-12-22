@@ -41,6 +41,10 @@ name = "AWS Compute Optimizer Automation"
 status = "unsupported"
 
 [[service]]
+name = "AWS Continuum"
+status = "unsupported"
+
+[[service]]
 name = "AWS Deadline Cloud"
 status = "unsupported"
 
@@ -70,6 +74,10 @@ status = "unsupported"
 
 [[service]]
 name = "AWS IoT 1-Click Projects Service"
+status = "unsupported"
+
+[[service]]
+name = "AWS IoT Analytics"
 status = "unsupported"
 
 [[service]]
@@ -106,6 +114,10 @@ status = "unsupported"
 
 [[service]]
 name = "AWS Mainframe Modernization Application Testing"
+status = "unsupported"
+
+[[service]]
+name = "AWS Marketplace Commerce Analytics"
 status = "unsupported"
 
 [[service]]
@@ -157,6 +169,10 @@ name = "AWS Pricing Plan Manager"
 status = "unsupported"
 
 [[service]]
+name = "AWS Private 5G"
+status = "unsupported"
+
+[[service]]
 name = "AWS RTB Fabric"
 status = "unsupported"
 
@@ -177,11 +193,19 @@ name = "AWS Security Incident Response"
 status = "unsupported"
 
 [[service]]
+name = "AWS Server Migration Service"
+status = "unsupported"
+
+[[service]]
 name = "AWS Sign-In Service"
 status = "unsupported"
 
 [[service]]
 name = "AWS Signer Data Plane"
+status = "unsupported"
+
+[[service]]
+name = "AWS SimSpace Weaver"
 status = "unsupported"
 
 [[service]]
@@ -277,7 +301,15 @@ name = "Amazon Lex Runtime V1"
 status = "unsupported"
 
 [[service]]
+name = "Amazon Lookout for Equipment"
+status = "unsupported"
+
+[[service]]
 name = "Amazon Lookout for Metrics"
+status = "unsupported"
+
+[[service]]
+name = "Amazon Lookout for Vision"
 status = "unsupported"
 
 [[service]]
@@ -286,6 +318,10 @@ status = "unsupported"
 
 [[service]]
 name = "Amazon Machine Learning"
+status = "unsupported"
+
+[[service]]
+name = "Amazon Mechanical Turk"
 status = "unsupported"
 
 [[service]]
@@ -330,6 +366,10 @@ status = "unsupported"
 
 [[service]]
 name = "Amazon SageMaker Runtime HTTP2"
+status = "unsupported"
+
+[[service]]
+name = "Amazon SageMaker Training Session Runtime"
 status = "unsupported"
 
 [[service]]

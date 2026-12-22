@@ -2,7 +2,7 @@
 
 [[page]]
 id = "document-history"
-sha256 = "91b2d8544165fb6c8e7dff0734c466f520aa335dac1d02ca7a294f6bc3307856"
+sha256 = "2772f047f99e92b8b061e3f0f0cdedb068679f9480fdc09b08c53af8d52b2d00"
 
 [[page]]
 id = "recent-launches"
@@ -10,7 +10,7 @@ sha256 = "d18ff485a5e392e5d06c8f78aee711139d402354d443d68c32030659c8cdd901"
 
 [[page]]
 id = "awssdk-release-history"
-sha256 = "924e76ef9c956e5fc153e672863f17dffda8a29c1b667dbab76ba0fd7324b783"
+sha256 = "79633fbbdd4798a064a3c13d8e5f13e984a182746b05ed1ccab8d0b923fc3239"
 
 [[page]]
 id = "concepts-amazon-states-language"
@@ -42,7 +42,7 @@ sha256 = "86c0cf31104872575f6a058a5e2e81cd04833db1d4fb4fdc040f9dc0855323d8"
 
 [[page]]
 id = "state-map"
-sha256 = "34fa88076366b944e1dcf439762eca2aa01ef4d697f746087a28c7c2baf73ff0"
+sha256 = "9e7a46b9d18d85f045c7eb3bdde9cc893d57e92ae97857e7160ac7f446faf5b8"
 
 [[page]]
 id = "state-map-inline"
@@ -74,7 +74,7 @@ sha256 = "a03ec4bd5b76855e2b4a6a4e93922ece84d3090997e8cc7ce1ae985e21c5143c"
 
 [[page]]
 id = "service-quotas"
-sha256 = "d2a1a20ad695a7dbe088bbcb0415615d2105f0979ca86af5cc71fd3902c6dfc1"
+sha256 = "1d52f30a58de5d9c1498e72c19526bd97ec30fb30e0bdc9080b641cefa87382d"
 
 [[page]]
 id = "concepts-input-output-filtering"
@@ -126,7 +126,7 @@ sha256 = "7b5167578af80d020defe5f16627f2458436e460a18719965170de5c63495aed"
 
 [[page]]
 id = "connect-to-resource"
-sha256 = "57feff3b48c2b20b132a3a05e971f90fe23e5ea23fdc85c5a1369ab6b0abc372"
+sha256 = "ec1b7199adb0f447b3245a77d1a84b806d868fe5b8600a616f2dc89cdf9a4410"
 
 [[page]]
 id = "call-https-apis"
@@ -150,7 +150,7 @@ sha256 = "f8781334c56dcc26ba7b8bc3ffb935e882df7ec8b50dd8d8792f2c08b29a3abf"
 
 [[page]]
 id = "supported-services-awssdk"
-sha256 = "647802b7a539f16e33362fface384376a937192d815b1b600733852a3c34f7dd"
+sha256 = "72c2788f972f492f550e755df5198a8ee62351c50d2caaececc9b5ceedf595cb"
 
 [[page]]
 id = "sfn-local"
